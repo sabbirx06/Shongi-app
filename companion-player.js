@@ -8,7 +8,7 @@ export function mountCompanionPlayer(panel) {
   const stopButton = panel.querySelector('[data-action="stop-voice"]');
   const demoButton = panel.querySelector('[data-action="greeting"]');
   const synth = window.speechSynthesis;
-  const recording = new Audio('/app/audio/companion-greeting.mp3');
+  const recording = new Audio('./audio/companion-greeting.mp3');
   recording.preload = 'auto';
   synth?.getVoices();
 

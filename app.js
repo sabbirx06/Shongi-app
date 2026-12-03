@@ -1,6 +1,7 @@
 import { mountDay, stopDay, readingSettings, decorateContacts, getEmergencyContact, saveEmergencyContact, getDemoChecklist, setDemoChecklistDay } from './comfort.js';
 import { greeting, mountCompanionPlayer } from './companion-player.js';
 import { showFoodDiary, showMemoryGame } from './daily-activities.js';
+import { localRequest } from './local-api.js';
 
 const icons = {
   heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/>',
@@ -118,26 +119,18 @@ function demoData() {
   };
 }
 
+// All data lives in this browser (see local-api.js); there is no server.
 async function request(path, { method = 'GET', body, authenticated = true } = {}) {
-  const headers = { Accept: 'application/json' };
-  if (authenticated && session) headers.Authorization = `Bearer ${session.token}`;
-  if (body) headers['Content-Type'] = 'application/json';
-  let response;
   try {
-    response = await fetch(path, { method, headers, body: body && JSON.stringify(body), cache: 'no-store' });
-  } catch {
-    throw new Error('Could not reach Shongi. Check your connection and try again.');
+    return await localRequest(path, { method, body, token: authenticated ? session?.token : undefined });
+  } catch (error) {
+    if (error.status === 401 && authenticated && session) {
+      setSession(null);
+      render();
+      notify('Your session expired. Please sign in again.');
+    }
+    throw new Error(error.message || 'Something went wrong. Please try again.');
   }
-  if (response.status === 204) return;
-  const payload = await response.json().catch(() => ({}));
-  if (response.ok) return payload;
-  if (response.status === 401 && authenticated && session) {
-    setSession(null);
-    render();
-    notify('Your session expired. Please sign in again.');
-  }
-  const message = Array.isArray(payload.message) ? payload.message.map(issue => issue.message).join(' ') : payload.message;
-  throw new Error(message || 'Something went wrong. Please try again.');
 }
 
 async function refresh() {
@@ -282,7 +275,7 @@ function render() {
     main.innerHTML = `<div class="home-greeting"><span class="date">${icon('calendar')}${date}</span><span class="muted">${session ? `Hello, ${esc(session.account.displayName)}` : 'Sample day'}</span></div>
       <section class="home-hero" aria-label="Shongi companion and prescription scan">
         <div class="scene-frame">
-          <video class="conversation-video" poster="/app/images/conversation-poster.webp" src="/app/video/shongi-conversation.mp4" loop muted playsinline width="960" height="720" aria-label="Silent looping video of an older woman and man smiling and talking together"></video>
+          <video class="conversation-video" poster="./images/conversation-poster.webp" src="./video/shongi-conversation.mp4" loop muted playsinline width="960" height="720" aria-label="Silent looping video of an older woman and man smiling and talking together"></video>
           <div class="scene-overlay">
             <a class="scene-companion-link" href="#companion"><span class="companion-avatar">${icon('companion')}</span><span>Talk with Shongi</span></a>
             <button type="button" class="button scene-play" data-action="play-scene">${icon('play')} Play</button>
@@ -316,7 +309,7 @@ function render() {
       <section class="panel talking-companion" aria-labelledby="speaking-heading"><div class="avatar-stage" aria-hidden="true"><div class="avatar-fallback"><i></i></div></div><div class="voice-copy"><h2 id="speaking-heading">Hear Shongi</h2><p class="muted">AI companion</p><blockquote>${greeting}</blockquote>
       <div class="form-actions">${button('Play greeting', 'greeting', { icon: 'sound' })}<button type="button" class="button secondary" data-action="stop-voice" hidden>Stop speaking</button><button type="button" class="button secondary" data-action="read-reply" hidden>${icon('sound')} Read reply aloud</button></div><p class="voice-status muted" role="status">Ready to talk.</p></div></section>
       <section class="panel"><div class="panel-top"><div class="panel-heading"><span class="companion-avatar">${icon('companion')}</span><div><h2>Text conversation</h2><p class="muted">AI companion</p></div></div>${session ? '<button type="button" class="button secondary" data-action="clear-chat" hidden>Clear conversation</button>' : ''}</div>
-      ${session ? `<p class="muted">Your messages are sent to the AI provider to generate replies.</p><div class="chat" id="chat-log" role="log" aria-label="Conversation"></div><form id="chat-form" data-form="chat"><div class="chat-form"><label for="chat-message">Your message<textarea id="chat-message" name="message" rows="2" maxlength="1000" required></textarea></label><button class="button" type="submit">Send</button></div><p class="form-error" role="alert"></p></form>` : `<p class="muted">Sign in to start a conversation in your preferred language.</p><div class="panel-footer">${button('Sign in', 'account')}</div>`}</section></div>`;
+      ${session ? `<p class="muted">Demo companion: replies are generated on this device. Your messages are not sent anywhere.</p><div class="chat" id="chat-log" role="log" aria-label="Conversation"></div><form id="chat-form" data-form="chat"><div class="chat-form"><label for="chat-message">Your message<textarea id="chat-message" name="message" rows="2" maxlength="1000" required></textarea></label><button class="button" type="submit">Send</button></div><p class="form-error" role="alert"></p></form>` : `<p class="muted">Sign in to start a conversation in your preferred language.</p><div class="panel-footer">${button('Sign in', 'account')}</div>`}</section></div>`;
     companionPlayer = mountCompanionPlayer(main.querySelector('.talking-companion'));
     renderMessages();
   }
