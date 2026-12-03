@@ -14,21 +14,21 @@
 /* Set data-theme on <html> to crimson, sage, teal, or blue to preview another palette. */
 :root {
   color-scheme: light;
-  --background: #F3EBE1;
-  --surface: #FCF7EF;
-  --primary: #594032;
-  --primary-hover: #412D24;
-  --secondary: #EDE0D1;
-  --accent: #E7BF95;
-  --accent-text: #362419;
-  --text-primary: #2E241E;
-  --text-secondary: #4B3D34;
-  --border: #806D60;
-  --success: #23563B;
-  --success-surface: #E3EEE3;
-  --warning: #573910;
-  --error: #812F35;
-  --focus: #604126;
+  --background: #F5F4EE;
+  --surface: #FDFCF8;
+  --primary: #14606A;
+  --primary-hover: #0E4A53;
+  --secondary: #DCEEEC;
+  --accent: #BFE3DD;
+  --accent-text: #0F2E33;
+  --text-primary: #17292C;
+  --text-secondary: #3E5356;
+  --border: #6B8487;
+  --success: #1F6B3A;
+  --success-surface: #E1F1E4;
+  --warning: #7A4B00;
+  --error: #B3261E;
+  --focus: #6A3FA0;
 }
 :root[data-theme='crimson'] {
   --background: #F0EDF1;
@@ -96,8 +96,8 @@
   --radius: 1.15rem;
   --target: 3rem;
   --glass-edge: color-mix(in srgb, var(--surface) 88%, transparent);
-  --glass-shadow: inset 0 1px 1px var(--glass-edge), inset 0 -1px 1px #51341d18,
-    0 8px 24px -14px #492f2052;
+  --glass-shadow: inset 0 1px 1px var(--glass-edge), inset 0 -1px 1px #12474f18,
+    0 8px 24px -14px #12474f40;
   font-family: 'Atkinson Hyperlegible', 'Segoe UI', system-ui, sans-serif;
   color: var(--text-primary);
   background: var(--background);
@@ -109,8 +109,8 @@ body {
   font-size: 1.08rem;
   background-color: var(--background);
   background-image:
-    radial-gradient(ellipse at 92% 18%, #c9b89a45, transparent 52%),
-    radial-gradient(ellipse at 8% 84%, #e8c7af55, transparent 50%);
+    radial-gradient(ellipse at 92% 18%, #9fd3cb40, transparent 52%),
+    radial-gradient(ellipse at 8% 84%, #cfe5d455, transparent 50%);
   min-height: 100dvh;
 }
 button, input, select, textarea { font: inherit; }
@@ -134,21 +134,6 @@ svg { display: block; flex: none; width: 1.35rem; height: 1.35rem; }
   position: relative;
   isolation: isolate;
   background: color-mix(in srgb, var(--background) 82%, var(--surface));
-}
-:root:not([data-theme]) .shell::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto auto;
-  z-index: -1;
-  width: 100%;
-  height: 18rem;
-  pointer-events: none;
-  background-image:
-    linear-gradient(180deg, color-mix(in srgb, var(--background) 32%, transparent), var(--background)),
-    url('./images/latte-leaves.webp');
-  background-position: right top;
-  background-size: cover;
-  opacity: .65;
 }
 @media (width > 36rem) {
   .shell {
@@ -293,7 +278,7 @@ h3 { font-size: 1.1rem; }
   justify-content: space-between;
   gap: .5rem;
   padding: .6rem .7rem;
-  background: linear-gradient(0deg, #1f1410d4, #1f141066 65%, transparent);
+  background: linear-gradient(0deg, #08262bd4, #08262b66 65%, transparent);
 }
 .scene-companion-link {
   display: inline-flex;
@@ -457,13 +442,13 @@ h3 { font-size: 1.1rem; }
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: .35rem;
   padding: .5rem .6rem calc(.5rem + env(safe-area-inset-bottom));
-  background: #412e29;
+  background: #10464E;
   background-image:
-    radial-gradient(circle, #efcba13a 1px, transparent 1.6px),
-    linear-gradient(160deg, #634639f5, #392726fa 80%);
+    radial-gradient(circle, #bfe3dd2e 1px, transparent 1.6px),
+    linear-gradient(160deg, #17606af5, #0c363dfa 80%);
   background-size: 9px 9px, cover;
-  border-top: 2px solid #cfab89;
-  box-shadow: 0 -6px 20px -10px #2b1a1466;
+  border-top: 2px solid #7FBDB5;
+  box-shadow: 0 -6px 20px -10px #08262b66;
 }
 .bottom-dock a {
   display: flex;
@@ -474,32 +459,32 @@ h3 { font-size: 1.1rem; }
   min-height: 4.2rem;
   padding: .2rem .1rem;
   border-radius: .75rem;
-  color: #fff6e9;
+  color: #F1FAF8;
   font-weight: 700;
   font-size: .92rem;
   text-align: center;
 }
-.bottom-dock a:focus-visible { outline: 3px solid #ffdf90; outline-offset: 2px; }
+.bottom-dock a:focus-visible { outline: 3px solid #FFE29A; outline-offset: 2px; }
 .dock-circle {
   display: grid;
   place-items: center;
   width: 3rem;
   height: 3rem;
   border-radius: 50%;
-  background: #553e37;
-  border: 2px solid #c39e81;
-  color: #fff6e9;
-  box-shadow: inset 0 1px #ffffff22, 0 2px 6px #1e120d44;
+  background: #1B5A63;
+  border: 2px solid #8CC5BE;
+  color: #F1FAF8;
+  box-shadow: inset 0 1px #ffffff22, 0 2px 6px #05191d44;
 }
-.bottom-dock a:hover .dock-circle { background: #6b4e44; border-color: #ffe4cd; }
+.bottom-dock a:hover .dock-circle { background: #25707A; border-color: #D5F0EB; }
 .bottom-dock a[aria-current='page'] .dock-circle {
-  background: linear-gradient(135deg, #ffead1, #efcabc);
-  border-color: #ffe4cd;
-  color: #402824;
-  box-shadow: 0 3px 10px #1e120d55;
+  background: linear-gradient(135deg, #FFF3D6, #F6DFA6);
+  border-color: #D5F0EB;
+  color: #17292C;
+  box-shadow: 0 3px 10px #05191d55;
 }
 .bottom-dock a[aria-current='page'] .dock-label {
-  color: #ffdf90;
+  color: #FFE29A;
   text-decoration: underline;
   text-underline-offset: .2em;
 }
@@ -816,9 +801,9 @@ summary { cursor: pointer; min-height: var(--target); padding: .6rem .1rem; font
 
 /* Reading accessibility modes */
 html.reading-large { font-size: 120%; }
-html.reading-contrast { --text-primary: #20170f; --text-secondary: #36281c; --primary: #382516; --border: #654e3a; }
+html.reading-contrast { --text-primary: #081719; --text-secondary: #1D3236; --primary: #08363D; --border: #3D5A5E; }
 .reading-contrast :is(.panel, dialog, .topbar) { background: var(--surface); backdrop-filter: none; border-color: var(--border); }
-.reading-contrast .bottom-dock { background: #261b17; }
+.reading-contrast .bottom-dock { background: #06282E; }
 .reading-still *, .reading-still *::before, .reading-still *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 
 /* Compact narrow-phone adjustments */
