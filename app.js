@@ -1,609 +1,480 @@
-import { mountDay, stopDay, readingSettings, decorateContacts, getEmergencyContact, saveEmergencyContact, getDemoChecklist, setDemoChecklistDay } from './comfort.js';
-import { greeting, mountCompanionPlayer } from './companion-player.js';
-import { showFoodDiary, showMemoryGame } from './daily-activities.js';
-import { localRequest } from './local-api.js';
+import * as store from './store.js';
 
-const icons = {
-  heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/>',
-  home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/>',
-  pill: '<path d="M9 4a5.7 5.7 0 0 1 8 8l-5 5a5.7 5.7 0 0 1-8-8l5-5Z" transform="translate(2 2)"/><path d="m8.5 8.5 7 7"/>',
-  chat: '<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H5l1.4-3A8.5 8.5 0 1 1 21 11.5Z"/><path d="M9 11h6m-6 3h4"/>',
-  companion: '<circle cx="12" cy="12" r="8.5"/><path d="M9 10h.01M15 10h.01M8.5 13.5a4.2 4.2 0 0 0 7 0"/>',
-  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
-  bag: '<path d="M5 7h14l2 14H3L5 7Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/>',
-  help: '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 3 3v1m0 3h.01"/>',
-  user: '<circle cx="12" cy="8" r="3"/><path d="M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  check: '<path d="m5 12 4 4L19 6"/>',
-  phone: '<path d="M8 3H5a2 2 0 0 0-2 2 16 16 0 0 0 16 16 2 2 0 0 0 2-2v-3l-5-2-2 2a12 12 0 0 1-6-6l2-2-2-5Z"/>',
-  scan: '<path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M7 12h10"/>',
-  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+const paths = {
+  home: '<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>',
+  pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 0 0-7-7l-10 10a4.95 4.95 0 0 0 7 7z"/><path d="m8.5 8.5 7 7"/>',
+  game: '<rect x="2" y="6" width="20" height="12" rx="6"/><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01"/>',
+  bowl: '<path d="M3 11h18a9 9 0 0 1-18 0zM8 3v4M12 3v4M16 3v4"/>',
+  talk: '<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.7A8.4 8.4 0 1 1 21 11.5z"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5"/>',
+  sound: '<path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+  scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>',
+  alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  play: '<path d="M8 5l12 7-12 7z"/>',
-  pause: '<path d="M9 5v14M15 5v14"/>',
-  sound: '<path d="M11 4 5 9H2v6h3l6 5zM15 9a4 4 0 0 1 0 6m2.5-8a7 7 0 0 1 0 10"/>',
-  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
-  game: '<rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7.5 12h4M9.5 10v4M15 11h.01M17 13h.01"/>',
-  food: '<path d="M4 11h16a8 8 0 0 1-16 0Z"/><path d="M7 11c0-2 2-3.2 5-3.2s5 1.2 5 3.2M9 19h6"/>',
-  alert: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.5L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
-  arrowLeft: '<path d="m15 18-6-6 6-6"/>',
-  arrowRight: '<path d="m9 6 6 6-6 6"/>',
+  phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.6 2.8a2 2 0 0 1-.6 1.9L7.9 9.6a16 16 0 0 0 6.5 6.5l1.2-1.2a2 2 0 0 1 1.9-.6l2.8.6a2 2 0 0 1 1.7 2z"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"/>',
+  book: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  next: '<path d="m9 18 6-6-6-6"/>',
+  back: '<path d="m15 18-6-6 6-6"/>',
+  users: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M18 14a7 7 0 0 1 4 7"/>',
+};
+const icon = name => `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const digits = value => String(value).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+const telHref = phone => {
+  const cleaned = String(phone ?? '').replace(/[^\d+]/g, '');
+  return /\d{3,}/.test(cleaned) ? `tel:${cleaned}` : '';
 };
 
-const main = document.querySelector('#main');
-const dialog = document.querySelector('#dialog');
-const notification = document.querySelector('#notification');
-const titles = {
-  today: 'Home',
-  medications: 'Medications',
-  companion: 'Companion',
-  'check-ins': 'Check-ins',
-  orders: 'Orders',
-  scan: 'Scan prescription',
-  food: 'Food diary',
-  games: 'Memory pairs',
+const $ = selector => document.querySelector(selector);
+const main = $('#main');
+const nav = $('#nav');
+const dialog = $('#dialog');
+let state = store.load();
+store.save(state);
+
+/* ---------- shared pieces ---------- */
+const companionImage = (name = state.companion ?? 'girl') => `./images/${name === 'boy' ? 'boy' : 'girl'}.webp`;
+const avatar = (size = '') => `<img class="avatar ${size}" src="${companionImage()}" alt="">`;
+const label = (bn, en) => `<span class="label"><strong>${bn}</strong><small lang="en">${en}</small></span>`;
+const button = (bn, en, action, { style = 'primary', glyph, data = '' } = {}) =>
+  `<button type="button" class="btn ${style}" data-a="${action}" ${data}>${glyph ? icon(glyph) : ''}${label(bn, en)}</button>`;
+const linkButton = (bn, en, href, { style = 'primary', glyph } = {}) =>
+  `<a class="btn ${style}" href="${href}">${glyph ? icon(glyph) : ''}${label(bn, en)}</a>`;
+const heading = (bn, en, extra = '') => `<header class="head">${extra}<div><h1>${bn}</h1><p lang="en">${en}</p></div>
+  <button type="button" class="sos-round" data-a="sos" aria-label="জরুরি সাহায্য · Emergency SOS">${icon('alert')}</button></header>`;
+const dayPart = time => { const h = Number(time.slice(0, 2)); return h < 12 ? 'সকাল' : h < 16 ? 'দুপুর' : h < 19 ? 'বিকাল' : 'রাত'; };
+const timeBn = time => { const [h, m] = time.split(':').map(Number); return `${dayPart(time)} ${digits(h % 12 || 12)}:${digits(String(m).padStart(2, '0'))}`; };
+const timeEn = time => new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+const pillStrip = name => `<div class="strip" aria-hidden="true">${'<i></i>'.repeat(10)}<b lang="en">${esc(name)}</b></div>`;
+const progress = doses => {
+  const taken = doses.filter(dose => dose.taken).length;
+  return `<div class="card progress"><strong>${digits(doses.length)}টির মধ্যে ${digits(taken)}টি খেয়েছেন</strong>
+    <span class="dots" aria-hidden="true">${doses.map(dose => `<i class="${dose.taken ? 'on' : ''}"></i>`).join('')}</span></div>`;
 };
-const companionIntro = 'Tell Shongi how you’re feeling today, or just stay for a friendly chat.';
-const storageKey = 'shongi.session';
-let session = readSession();
-let data;
-let loadError = '';
-let messages = [];
-let noticeTimer;
-let companionPlayer;
 
-function readSession() {
-  try {
-    const value = JSON.parse(sessionStorage.getItem(storageKey));
-    return value?.token && value?.account && Date.parse(value.expiresAt) > Date.now() ? value : null;
-  } catch {
-    return null;
-  }
+function toast(message) {
+  const box = $('#toast');
+  box.textContent = message;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { box.textContent = ''; }, 5000);
 }
 
-function setSession(value) {
-  session = value;
-  data = undefined;
-  loadError = '';
-  messages = [];
-  try {
-    if (value) sessionStorage.setItem(storageKey, JSON.stringify(value));
-    else sessionStorage.removeItem(storageKey);
-  } catch {
-    // The active browser tab can still use the session.
-  }
+/* Reload before changing, so a change made in the other tab is never overwritten. */
+function update(change) {
+  state = store.load(undefined, state);
+  const result = change(state);
+  store.save(state);
+  render();
+  return result;
 }
 
-const esc = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
-const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`;
-const tile = (name, color = '') => `<span class="tile-icon ${color}">${icon(name)}</span>`;
-const button = (label, action, options = {}) => `<button type="button" class="button ${options.style ?? ''}" data-action="${action}"${options.id ? ` data-id="${esc(options.id)}"` : ''}>${options.icon ? icon(options.icon) : ''}${label}</button>`;
-const empty = message => `<p class="empty">${message}</p>`;
-
-function dateText(value, options) {
-  return new Intl.DateTimeFormat('en', options).format(new Date(value));
+/* ---------- voice ---------- */
+function speak(text) {
+  const synth = window.speechSynthesis;
+  if (!synth) return toast('এই ব্রাউজারে কণ্ঠ নেই · No voice in this browser');
+  const voice = synth.getVoices().find(item => item.lang.toLowerCase().startsWith('bn'));
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'bn-BD';
+  if (voice) utterance.voice = voice;
+  else if (synth.getVoices().length) toast('এই ডিভাইসে বাংলা কণ্ঠ নেই · No Bangla voice on this device');
+  utterance.pitch = state.companion === 'boy' ? 0.85 : 1.15;
+  utterance.rate = 0.9;
+  synth.cancel();
+  synth.speak(utterance);
 }
 
-function timeText(time) {
-  const [hour, minute] = time.split(':').map(Number);
-  return dateText(Date.UTC(2000, 0, 1, hour, minute), { hour: 'numeric', minute: 'numeric', timeZone: 'UTC' });
+let recognition;
+function stopListening() {
+  const active = recognition;
+  recognition = undefined;
+  active?.abort();
+  document.querySelector('.listening')?.classList.remove('listening');
 }
-
-function callTime(checkIn) {
-  return dateText(checkIn.scheduledAt, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: 'numeric', timeZone: session?.account.timezone ?? 'Asia/Dhaka' });
-}
-
-function activeData() {
-  const active = session ? data : demoData();
-  if (!session && active) {
-    for (const med of active.medications) {
-      if (demoTaken.has(med.id)) med.status = 'taken';
-    }
-  }
-  return active;
-}
-
-const demoTaken = new Set();
-function demoData() {
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Dhaka' }).format(new Date());
-  const sampleCall = new Date(today + 'T16:00:00+06:00');
-  return {
-    date: today,
-    medications: [
-      { id: 'demo-morning', label: 'Morning medicine', reminderTime: '08:00', status: 'taken' },
-      { id: 'demo-midday', label: 'Midday medicine', reminderTime: '13:00', status: 'unconfirmed' },
-      { id: 'demo-evening', label: 'Evening medicine', reminderTime: '20:00', status: 'unconfirmed' },
-    ],
-    upcomingCheckIns: [{ id: 'demo-call', contactName: 'Amina Rahman', scheduledAt: sampleCall.toISOString() }],
-    weekChecklist: getDemoChecklist('Asia/Dhaka'),
+function listen(target, onText) {
+  const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+  const fallback = () => {
+    toast('শোনা যাচ্ছে না, নিচে লিখুন · Voice unavailable, please type');
+    main.querySelector('.type input')?.focus();
   };
+  if (!Recognition) return fallback();
+  if (recognition) return stopListening();
+  const active = recognition = new Recognition();
+  active.lang = 'bn-BD';
+  active.onresult = event => { const text = event.results[0][0].transcript; stopListening(); onText(text); };
+  active.onerror = () => { if (recognition === active) { stopListening(); fallback(); } };
+  active.onend = () => { if (recognition === active) stopListening(); };
+  target.classList.add('listening');
+  try { active.start(); } catch { stopListening(); fallback(); }
+}
+const typeForm = (kind, placeholder) => `<form class="type" data-form="${kind}">
+  <input name="text" maxlength="200" required autocomplete="off" aria-label="${placeholder}" placeholder="${placeholder}">
+  <button class="btn soft small" type="submit">${kind === 'item' ? 'যোগ' : 'পাঠান'}</button></form>`;
+
+/* ---------- screens ---------- */
+let picked;
+function setupScreen() {
+  picked ??= state.companion ?? 'girl';
+  const card = (key, bn, en) => `<button type="button" class="model ${picked === key ? 'on' : ''}" data-a="pick" data-v="${key}" aria-pressed="${picked === key}">
+    <img src="${companionImage(key)}" alt="">${label(bn, en)}<span class="tick">${picked === key ? icon('check') : ''}</span></button>`;
+  return `<section class="screen setup"><h1>আপনার সঙ্গী বেছে নিন</h1><p lang="en">Choose your companion</p>
+    <div class="models">${card('girl', 'মেয়ে', 'Girl')}${card('boy', 'ছেলে', 'Boy')}</div>
+    <div class="actions">${button('কণ্ঠ শুনুন', 'Hear the voice', 'voice-sample', { style: 'soft', glyph: 'sound' })}${button('শুরু করুন', 'Get started', 'start')}</div>
+    <p class="hint">পরে বদলাতে পারবেন · You can change this later</p></section>`;
 }
 
-// All data lives in this browser (see local-api.js); there is no server.
-async function request(path, { method = 'GET', body, authenticated = true } = {}) {
-  try {
-    return await localRequest(path, { method, body, token: authenticated ? session?.token : undefined });
-  } catch (error) {
-    if (error.status === 401 && authenticated && session) {
-      setSession(null);
-      render();
-      notify('Your session expired. Please sign in again.');
-    }
-    throw new Error(error.message || 'Something went wrong. Please try again.');
+function homeScreen() {
+  const doses = store.todaysDoses(state);
+  const next = doses.find(dose => !dose.taken);
+  const today = new Intl.DateTimeFormat('bn-BD', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  const hour = new Date().getHours();
+  const hello = hour < 12 ? 'সুপ্রভাত' : hour < 17 ? 'শুভ দুপুর' : 'শুভ সন্ধ্যা';
+  return `<section class="screen home">
+    <header class="head"><div><p>${today}</p><h1>${hello}, ${esc(state.profile.name)}</h1></div>
+      <a class="avatar-link" href="#setup" aria-label="সঙ্গী বদলান · Change companion">${avatar()}</a></header>
+    <div class="card next">${next ? `
+      <div class="next-top"><div><p class="accent">পরের ওষুধ · ${timeBn(next.time)}</p><h2>${esc(next.bn)}</h2></div>
+        <button type="button" class="round" data-a="say-dose" data-id="${esc(next.id)}" aria-label="শুনুন · Listen">${icon('sound')}</button></div>
+      ${pillStrip(next.en)}
+      ${button('খেয়েছি', 'Taken', 'take', { style: 'green big', glyph: 'check', data: `data-id="${esc(next.id)}"` })}`
+    : `<div class="done">${icon('check')}<h2>${doses.length ? 'আজকের সব ওষুধ খাওয়া হয়েছে' : 'কোনো ওষুধ যোগ করা নেই'}</h2><p lang="en">${doses.length ? 'All done for today' : 'Add medicines in Family view'}</p></div>`}
+    </div>
+    <div class="side">
+      ${button('জরুরি সাহায্য', 'Emergency SOS', 'sos', { style: 'red mobile-only', glyph: 'alert' })}
+      <div class="card ask">${avatar('large')}<h2>আপনি কেমন আছেন?</h2>${linkButton('বলুন', 'Daily check-in', '#checkin', { glyph: 'mic' })}</div>
+      ${linkButton('আপনি কেমন আছেন?', 'Daily check-in', '#checkin', { style: 'primary check-link', glyph: 'mic' })}
+      ${progress(doses)}
+      ${button('প্রেসক্রিপশন স্ক্যান', 'Scan prescription', 'scan', { style: 'soft', glyph: 'scan' })}
+      <a class="switch mobile-only" href="#family" lang="en">${icon('users')} Family view</a>
+    </div></section>`;
+}
+
+let reminderId;
+function reminderScreen() {
+  const doses = store.todaysDoses(state);
+  const dose = doses.find(item => item.id === reminderId && !item.taken) ?? store.dueDose(state) ?? store.nextDose(state);
+  reminderId = dose?.id;
+  if (!dose) return `<section class="screen reminder"><div class="reminder-main">${avatar('large')}<h1>আজকের সব ওষুধ খাওয়া হয়েছে</h1>${linkButton('হোম', 'Home', '#home', { style: 'soft' })}</div></section>`;
+  const data = `data-id="${esc(dose.id)}"`;
+  return `<section class="screen reminder">
+    <a class="close" href="#home" aria-label="বন্ধ করুন · Close">${icon('x')}</a>
+    <div class="card photo">${pillStrip(dose.en)}<h2>${esc(dose.bn)} · ১টি</h2><p lang="en">${esc(dose.en)}</p></div>
+    <div class="reminder-main">${avatar('large')}<h1>${timeBn(dose.time)}</h1><p class="sub">${dose.due ? 'ওষুধ খাওয়ার সময় হয়েছে' : 'পরের ওষুধ'}</p>
+      ${button('খেয়েছি', 'Taken', 'take-home', { style: 'green huge', glyph: 'check', data })}
+      ${button('পরে খাব', 'Remind me in 10 min', 'snooze', { style: 'amber big', glyph: 'clock', data })}
+      <button type="button" class="replay" data-a="say-dose" ${data}>${icon('sound')} আবার শুনুন · Play again</button></div></section>`;
+}
+
+const feelings = [['ভালো আছি', 'I am fine', 'fine'], ['মাথা ঘুরছে', 'Dizzy', 'unwell'], ['ব্যথা করছে', 'In pain', 'unwell'], ['শ্বাসকষ্ট', 'Breathless', 'urgent']];
+function checkinScreen() {
+  return `<section class="screen checkin">${avatar('xl')}<h1>আপনি কেমন আছেন?</h1><p lang="en">How are you feeling today?</p>
+    <div class="feelings">${feelings.map(([bn, en, level], i) => `<button type="button" class="feeling ${level}" data-a="feel" data-v="${i}">${label(bn, en)}</button>`).join('')}</div>
+    ${button('বলুন', 'Tap and speak', 'speak-feeling', { glyph: 'mic' })}
+    ${typeForm('feeling', 'অথবা এখানে লিখুন')}
+    ${button('জরুরি সাহায্য', 'Emergency SOS', 'sos', { style: 'red mobile-only', glyph: 'alert' })}</section>`;
+}
+
+function medsScreen() {
+  const doses = store.todaysDoses(state);
+  return `<section class="screen meds">${heading('ওষুধ', 'Today’s medicines')}
+    <ul class="list">${doses.map(dose => `<li><button type="button" class="card row ${dose.taken ? 'taken' : dose.due ? 'due' : ''}" data-a="open-dose" data-id="${esc(dose.id)}" ${dose.taken ? 'disabled' : ''}>
+      <span class="tile">${icon(dose.taken ? 'check' : dose.due ? 'clock' : 'pill')}</span>
+      ${label(esc(dose.bn), `${timeEn(dose.time)} · ${esc(dose.en)} · ${dose.taken ? 'Taken' : dose.due ? 'Due' : 'Later'}`)}</button></li>`).join('')}</ul>
+    <div class="actions">${button('প্রেসক্রিপশন স্ক্যান', 'Scan prescription', 'scan', { style: 'soft', glyph: 'scan' })}
+    ${linkButton('আরোগ্যে ফোন করুন', `Call Arogga · ${store.SHOPS[2].tel}`, `tel:${store.SHOPS[2].tel}`, { glyph: 'phone' })}</div></section>`;
+}
+
+function talkScreen() {
+  const bubbles = [{ from: 'shongi', text: `${state.profile.name}, আজ কেমন আছেন?` }, ...state.chat]
+    .map(item => `<p class="bubble ${item.from === 'me' ? 'me' : ''}">${esc(item.text)}</p>`).join('');
+  return `<section class="screen talk">${heading('কথা', 'Talk with Shongi', avatar())}
+    <div class="chat" role="log" aria-label="কথোপকথন">${bubbles}</div>
+    <div class="controls">
+      <div class="chips">${['ভালো আছি', 'একা লাগছে', 'ওষুধ কখন?'].map(text => `<button type="button" class="chip" data-a="say" data-v="${text}">${text}</button>`).join('')}</div>
+      <button type="button" class="mic" data-a="speak-chat" aria-label="বলুন · Tap to talk">${icon('mic')}</button><p class="accent">চেপে বলুন · Tap to talk</p>
+      ${typeForm('chat', 'অথবা এখানে লিখুন')}
+    </div></section>`;
+}
+
+function bazarScreen() {
+  return `<section class="screen bazar">${heading('বাজার', 'Say it, save it, call the shop')}
+    <div class="add"><button type="button" class="mic-card" data-a="speak-item"><span>${icon('mic')}</span>${label('কী লাগবে বলুন', 'Say what you need')}</button>${typeForm('item', 'অথবা এখানে লিখুন')}</div>
+    <div class="card saved"><div class="card-top"><h2>আমার তালিকা</h2>${state.bazar.length ? `<span class="badge">${icon('check')} সেভ হয়েছে</span>` : ''}</div>
+      ${state.bazar.length ? `<ul>${state.bazar.map(item => `<li><span>${esc(item.text)}</span><button type="button" class="remove" data-a="remove-item" data-id="${esc(item.id)}" aria-label="মুছুন · Remove ${esc(item.text)}">${icon('x')}</button></li>`).join('')}</ul>` : '<p class="empty">তালিকা খালি · Your list is empty</p>'}</div>
+    <div class="shops"><h2>ফোন করে অর্ডার দিন</h2><div>${store.SHOPS.map(shop => `<a class="card shop" href="tel:${shop.tel}"><span>${icon('phone')}</span>${label(shop.bn, `${shop.en} · ${shop.tel}`)}</a>`).join('')}</div></div></section>`;
+}
+
+const quizzes = {
+  proverb: { title: 'প্রবাদ', questions: [['যত গর্জে তত ___ না', ['বর্ষে', 'হাসে', 'চলে'], 'বর্ষে'], ['অতি লোভে ___ নষ্ট', ['মাঝি', 'তাঁতি', 'চাষি'], 'তাঁতি'], ['দশের লাঠি একের ___', ['বোঝা', 'ছাতা', 'খেলা'], 'বোঝা']] },
+  song: { title: 'গান', questions: [['আমার সোনার বাংলা, আমি তোমায় ___', ['ডাকি', 'ভালোবাসি', 'দেখি'], 'ভালোবাসি'], ['আয় আয় চাঁদ ___, টিপ দিয়ে যা', ['মামা', 'ভাই', 'দাদা'], 'মামা']] },
+};
+const groceries = ['চাল', 'ডাল', 'ডিম', 'দুধ', 'মাছ', 'লবণ', 'তেল', 'আলু'];
+const shuffle = list => list.map(value => [Math.random(), value]).sort((a, b) => a[0] - b[0]).map(pair => pair[1]);
+let game;
+function newGame(kind) {
+  if (kind !== 'memory') return { kind, index: 0, message: '' };
+  const mixed = shuffle(groceries);
+  return { kind, wanted: mixed.slice(0, 3), choices: shuffle(mixed.slice(0, 6)), found: [], hidden: false, message: '' };
+}
+function gameBody() {
+  if (game.kind === 'memory') {
+    if (!game.hidden) return `<p class="question">মনে রাখুন</p><div class="remember">${game.wanted.map(item => `<span class="chip">${item}</span>`).join('')}</div>${button('মনে রেখেছি', 'I am ready', 'hide-list')}`;
+    const done = game.found.length === game.wanted.length;
+    return `<p class="question">${done ? 'দারুণ! সব মনে আছে' : 'তালিকায় কী কী ছিল?'}</p><div class="options">${game.choices.map(item => `<button type="button" class="feeling ${game.found.includes(item) ? 'fine' : ''}" data-a="guess" data-v="${item}" ${game.found.includes(item) ? 'disabled' : ''}>${item}</button>`).join('')}</div>`;
   }
+  const question = quizzes[game.kind].questions[game.index];
+  if (!question) return '<p class="question">দারুণ খেলেছেন!</p>';
+  return `<p class="question">${question[0]}</p><div class="options">${question[1].map(item => `<button type="button" class="feeling" data-a="answer" data-v="${item}">${item}</button>`).join('')}</div>`;
+}
+function gamesScreen() {
+  if (game) return `<section class="screen games">${heading(game.kind === 'memory' ? 'বাজারের তালিকা' : quizzes[game.kind].title, '2-minute brain game')}
+    <div class="card play">${gameBody()}<p class="message" role="status">${game.message}</p>
+    <div class="actions">${button('আবার', 'Play again', 'play', { style: 'soft', data: `data-v="${game.kind}"` })}${button('সব খেলা', 'All games', 'quit', { style: 'soft', glyph: 'back' })}</div></div></section>`;
+  const card = (kind, glyph, bn, en) => `<button type="button" class="card game-card ${kind}" data-a="play" data-v="${kind}"><span class="tile">${icon(glyph)}</span>${label(bn, en)}${icon('next')}</button>`;
+  return `<section class="screen games">${heading('খেলা', '2-minute brain games')}<div class="game-list">
+    ${card('memory', 'bag', 'বাজারের তালিকা', 'Memory game')}${card('proverb', 'book', 'প্রবাদ', 'Finish the proverb')}${card('song', 'music', 'গান', 'Finish the song')}</div></section>`;
 }
 
-async function refresh() {
-  if (!session) return;
-  const activeSession = session;
-  try {
-    const updated = await request('/today');
-    if (session !== activeSession) return;
-    data = updated;
-    loadError = '';
-  } catch (error) {
-    if (session !== activeSession) return;
-    loadError = error.message;
-  }
-  if (page() !== 'companion' || !main.querySelector('#chat-form')) render();
+function familyScreen() {
+  const { profile } = state;
+  const doses = store.todaysDoses(state);
+  const open = state.alerts.filter(alert => !alert.resolved);
+  const call = telHref(profile.parentPhone);
+  const alerts = open.length ? open.map(alert => `<div class="card alert" role="alert">${icon('alert')}<div><strong>${alert.type === 'sos' ? 'SOS pressed' : 'Red alert'} · ${new Date(alert.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</strong><p>${esc(alert.text)}</p>
+      ${Number.isFinite(alert.lat) && Number.isFinite(alert.lng) ? `<a href="https://www.google.com/maps?q=${alert.lat},${alert.lng}" target="_blank" rel="noreferrer">Open location in Maps</a>` : ''}</div>
+      <div class="alert-actions">${call ? `<a class="pill-btn red" href="${call}">${icon('phone')} Call now</a>` : '<a class="pill-btn red" href="#family" data-a="to-profile">Add phone number</a>'}<button type="button" class="pill-btn" data-a="resolve" data-id="${esc(alert.id)}">Mark resolved</button></div></div>`).join('')
+    : `<div class="card calm">${icon('check')}<strong>No open alerts</strong></div>`;
+  return `<section class="screen family" lang="en">
+    <header class="head"><div><p>Family view · Sample data</p><h1>${esc(profile.name)}’s day</h1></div><a class="switch" href="#home">${icon('back')} Parent view</a></header>
+    <div class="alerts">${alerts}</div>
+    <div class="card today"><h2>Today · ${doses.filter(dose => dose.taken).length} of ${doses.length} taken</h2><ul>${doses.map(dose => `<li><div><strong>${esc(dose.en)}</strong><small>${timeEn(dose.time)}</small></div>
+      <span class="status ${dose.taken ? 'taken' : dose.due ? 'due' : ''}">${dose.taken ? 'Taken' : dose.due ? 'Due' : 'Later'}</span>
+      <button type="button" class="remove" data-a="remove-med" data-id="${esc(dose.id)}" aria-label="Remove ${esc(dose.en)}">${icon('x')}</button></li>`).join('')}</ul>
+      <details data-keep="add-med"><summary>Add a medicine</summary><form data-form="med" class="fields"><label>Name in English<input name="en" required maxlength="60"></label><label>Name in Bangla<input name="bn" maxlength="60"></label><label>Time<input name="time" type="time" required></label><button class="pill-btn primary" type="submit">Add</button></form></details></div>
+    <div class="aside">
+      <div class="card"><h2>Last 7 days</h2><ol class="week">${store.week(state).map(day => `<li><span class="day ${day.status}">${day.status === 'all' ? icon('check') : ''}</span><small>${day.date.toLocaleDateString('en-US', { weekday: 'short' })}</small><span class="sr">${day.status === 'all' ? 'all taken' : day.status === 'some' ? 'some taken' : 'none taken'}</span></li>`).join('')}</ol></div>
+      <div class="card"><h2>Emergency profile</h2><p>Blood group ${esc(profile.blood || 'not set')} · Allergy: ${esc(profile.allergy || 'none')}</p>
+        <details data-keep="profile" id="profile"><summary>Edit details and phone numbers</summary><form data-form="profile" class="fields">
+          <label>Parent’s name<input name="name" required maxlength="40" value="${esc(profile.name)}"></label>
+          <label>Parent’s phone<input name="parentPhone" type="tel" maxlength="24" value="${esc(profile.parentPhone)}"></label>
+          <label>Family phone (shown on SOS)<input name="familyPhone" type="tel" maxlength="24" value="${esc(profile.familyPhone)}"></label>
+          <label>Blood group<input name="blood" maxlength="8" value="${esc(profile.blood)}"></label>
+          <label>Allergies<input name="allergy" maxlength="80" value="${esc(profile.allergy)}"></label>
+          <button class="pill-btn primary" type="submit">Save</button></form></details></div>
+      <div class="card"><h2>Grocery list</h2><p>${state.bazar.length ? state.bazar.map(item => esc(item.text)).join(', ') : 'Nothing on the list yet.'}</p></div>
+    </div></section>`;
 }
 
-function page() {
-  const hash = location.hash.slice(1);
-  return Object.hasOwn(titles, hash) ? hash : 'today';
+/* ---------- dialogs: SOS and scan ---------- */
+function showDialog(title, content) {
+  dialog.innerHTML = `<div class="dialog-top"><h2 id="dialog-title">${title}</h2><button type="button" class="remove" data-a="close" aria-label="বন্ধ করুন · Close">${icon('x')}</button></div>${content}`;
+  if (!dialog.open) dialog.showModal();
 }
 
-function medsPanel(meds, detailed = false) {
-  const visible = detailed ? meds : meds.slice(0, 3);
-  const rows = visible.map(med => {
-    const taken = med.status === 'taken';
-    const rowId = `med-${esc(med.id)}`;
-    return `<li class="row medication-row" aria-labelledby="${rowId}-name">
-      <div class="row-info"><strong id="${rowId}-name">${esc(med.label)}</strong><span class="med-time">${timeText(med.reminderTime)}</span></div>
-      <span class="badge ${taken ? 'is-taken' : 'is-unconfirmed'}" id="${rowId}-status" tabindex="-1">${icon(taken ? 'check' : 'clock')} ${taken ? 'Taken' : 'To take'}</span>
-      <div class="row-actions">${taken ? '' : `<button type="button" class="button secondary" data-action="taken" data-id="${esc(med.id)}" id="${rowId}-action" aria-labelledby="${rowId}-action ${rowId}-name">Mark taken</button>`}${detailed ? button('Edit', 'edit-med', { id: med.id, style: 'quiet' }) : ''}</div>
-    </li>`;
-  }).join('');
-  return `<section class="panel" aria-labelledby="medications-heading"><div class="panel-top"><div class="panel-heading">${tile('pill')}<h2 id="medications-heading">${detailed ? 'Daily schedule' : 'Today’s medications'}</h2></div></div>
-    ${rows ? `<ul class="rows">${rows}</ul>` : empty('No medication reminders yet. Add one to start your schedule.')}
-    <div class="panel-footer">${button('Add medication', 'add-med', { style: 'quiet', icon: 'plus' })}${detailed ? '<a class="inline-link" href="#scan">Scan prescription</a>' : '<a class="button quiet" href="#medications">View medication schedule</a>'}</div></section>`;
+function sos() {
+  const alert = update(s => store.addAlert(s, { type: 'sos', text: `Emergency button pressed. Blood group ${s.profile.blood || 'not set'}, allergy: ${s.profile.allergy || 'none'}. Medicines: ${s.meds.map(med => med.en).join(', ') || 'none'}.` }));
+  const family = telHref(state.profile.familyPhone);
+  showDialog('জরুরি সাহায্য', `<a class="btn red big" href="tel:999">${icon('phone')}${label('৯৯৯ নম্বরে ফোন করুন', 'Call 999 emergency')}</a>
+    ${family ? linkButton('পরিবারকে ফোন করুন', 'Call family', family, { glyph: 'phone' }) : ''}
+    <p id="location" role="status">অবস্থান নেওয়া হচ্ছে… · Getting location…</p>
+    <p class="note" lang="en">Prototype: the alert appears only in the Family view of this browser. Nobody else is notified, so call for help.</p>`);
+  const status = text => { const box = $('#location'); if (box) box.textContent = text; };
+  const failed = () => status('অবস্থান পাওয়া যায়নি · Location unavailable');
+  if (!navigator.geolocation) return failed();
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    update(s => Object.assign(s.alerts.find(item => item.id === alert.id) ?? {}, { lat: coords.latitude, lng: coords.longitude }));
+    status('অবস্থান যোগ হয়েছে · Location added');
+  }, failed, { timeout: 10_000 });
 }
 
-function dayShortDate(iso) {
-  return dateText(`${iso}T00:00:00Z`, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const strips = [
+  { bn: 'নাপা ৫০০', en: 'Napa 500', generic: 'Paracetamol', use: 'জ্বর ও ব্যথার ওষুধ' },
+  { bn: 'এইস ৫০০', en: 'Ace 500', generic: 'Paracetamol', use: 'জ্বর ও ব্যথার ওষুধ' },
+  { bn: 'সেকলো ২০', en: 'Seclo 20', generic: 'Omeprazole', use: 'গ্যাস্ট্রিকের ওষুধ' },
+];
+function scan(choice) {
+  const found = strips[choice];
+  const twin = found && strips.find(other => other !== found && other.generic === found.generic && state.meds.some(med => med.en.toLowerCase().startsWith(other.en.split(' ')[0].toLowerCase())));
+  showDialog('ওষুধ চোখ', `<p class="note" lang="en">Demo: choose a sample strip. The camera is not used.</p>
+    <div class="chips">${strips.map((item, i) => `<button type="button" class="chip" data-a="scan-pick" data-v="${i}">${item.bn}</button>`).join('')}</div>
+    ${found ? `<div class="result"><h3>${found.bn}</h3><p>${found.use}</p><p lang="en">${found.en} · ${found.generic}</p></div>
+      ${twin ? `<div class="result warn" role="alert"><h3>সাবধান! একই ওষুধ</h3><p>${twin.bn} আর ${found.bn} দুটোই প্যারাসিটামল। দুটো একসাথে খাবেন না, ডাক্তারকে জিজ্ঞেস করুন।</p><p lang="en">Same medicine under two brand names.</p></div>` : ''}` : ''}`);
+  if (found) speak(`${found.bn}। ${found.use}।${twin ? ' সাবধান, একই ওষুধ দুবার খাবেন না।' : ''}`);
 }
 
-function dayChecklistPanel(active) {
-  const days = active?.weekChecklist ?? [];
-  const todayEntry = days.find(day => day.isToday);
-  const completedCount = days.filter(day => day.takenOnTime).length;
-  const elapsedCount = days.filter(day => !day.isFuture).length;
-  const promptAction = todayEntry
-    ? todayEntry.takenOnTime
-      ? `<span class="badge is-taken">${icon('check')} Yes, marked for today</span>`
-      : `<button type="button" class="button yes-btn" data-action="adherence-yes" data-date="${esc(todayEntry.date)}">${icon('check')} Yes</button>`
-    : '';
-  const items = days.map(day => `<button type="button" class="day-check-item${day.takenOnTime ? ' is-checked' : ''}${day.isToday ? ' is-today' : ''}" data-action="toggle-day" data-date="${esc(day.date)}" data-checked="${day.takenOnTime ? 'true' : 'false'}" aria-pressed="${day.takenOnTime ? 'true' : 'false'}"${day.isFuture ? ' disabled' : ''}>
-    <span class="day-circle" aria-hidden="true">${day.takenOnTime ? icon('check') : ''}</span>
-    <span class="day-copy"><span class="day-name">${esc(day.label)}</span><span class="day-meta muted">${day.isToday ? 'Today' : dayShortDate(day.date)}</span></span>
-  </button>`).join('');
-  return `<section class="panel checklist-panel" aria-labelledby="checklist-heading">
-    <div class="panel-top"><div class="panel-heading">${tile('check', 'accent')}<div><h2 id="checklist-heading">Taken on time</h2><p class="muted checklist-sub">${completedCount} of ${elapsedCount} days ticked this week</p></div></div></div>
-    <div class="adherence-prompt"><p><strong>Taken on time today?</strong></p>${promptAction}</div>
-    <div class="day-checklist" role="group" aria-label="Days this week">${items}</div>
-  </section>`;
-}
+/* ---------- routing ---------- */
+const screens = { setup: setupScreen, home: homeScreen, reminder: reminderScreen, checkin: checkinScreen, meds: medsScreen, talk: talkScreen, bazar: bazarScreen, games: gamesScreen, family: familyScreen };
+const tabs = [['home', 'home', 'হোম'], ['games', 'game', 'খেলা'], ['meds', 'pill', 'ওষুধ'], ['bazar', 'bowl', 'বাজার'], ['talk', 'talk', 'কথা']];
 
-function orderMedicinePanel(meds) {
-  const quickChips = meds.length
-    ? `<div class="order-chips" aria-label="Your saved medicines">${meds.map(med => `<button type="button" class="button secondary order-chip" data-fill-med="${esc(med.label)}">${esc(med.label)}</button>`).join('')}</div>`
-    : '';
-  return `<section class="panel order-panel" aria-labelledby="order-heading">
-    <div class="panel-top"><div class="panel-heading">${tile('bag')}<div><h2 id="order-heading">Order medicine</h2><p class="muted checklist-sub">Select a medicine or open a pharmacy directly</p></div></div><span class="badge">API preview</span></div>
-    ${quickChips}
-    <form data-form="order" id="order-form">
-      <label>Medicine name<input name="medicineName" maxlength="120" required placeholder="Type or tap a medicine above"></label>
-      <div class="order-row">
-        <label>Quantity<select name="quantity"><option value="1">1 pack / bottle</option><option value="2">2 packs / bottles</option><option value="3">3 packs / bottles</option></select></label>
-        <label>Pharmacy<select name="pharmacy"><option value="arogga">Arogga</option><option value="lazzpharma">Lazz Pharma</option></select></label>
-      </div>
-      <p class="form-error" role="alert"></p>
-      <div class="form-actions">
-        <button type="submit" class="button">Order via API</button>
-        <a class="button secondary" href="https://www.arogga.com/category-home/medicines" rel="noreferrer">Arogga</a>
-        <a class="button secondary" href="https://www.lazzpharma.com/" rel="noreferrer">Lazz Pharma</a>
-      </div>
-      <div id="order-result" class="order-result" role="status" hidden></div>
-    </form>
-  </section>`;
-}
-
-function checkInPanel(checkIns, detailed = false) {
-  const next = checkIns[0];
-  const rows = checkIns.map(item => `<li class="row">${tile('phone', 'purple')}<div class="row-info"><strong>${esc(item.contactName)}</strong><span>${callTime(item)}</span></div>${button('Edit', 'edit-call', { id: item.id, style: 'secondary' })}</li>`).join('');
-  return `<section class="panel" aria-labelledby="calls-heading"><div class="panel-top"><div class="panel-heading">${tile('calendar', 'accent')}<h2 id="calls-heading">${detailed ? 'Upcoming calls' : 'Next check-in'}</h2></div>${detailed ? button('Schedule a call', 'add-call', { style: 'secondary', icon: 'plus' }) : ''}</div>
-    ${detailed ? (rows ? `<ul class="rows">${rows}</ul>` : empty('No upcoming calls. Schedule a time with someone you trust.')) : next ? `<div class="checkin-summary"><strong>${esc(next.contactName)}</strong><span class="muted">${icon('clock')}${callTime(next)}</span></div><a class="button secondary" href="#check-ins">View check-ins</a>` : `${empty('No check-in scheduled.')}${button('Schedule a call', 'add-call', { style: 'secondary', icon: 'plus' })}`}</section>`;
-}
-
-function summaryPanel(meds, unavailable) {
-  if (!meds) return `<section class="panel summary-panel" aria-labelledby="summary-heading"><h1 id="summary-heading">Summary</h1>${unavailable}</section>`;
-  const takenMeds = meds.filter(med => med.status === 'taken');
-  const toTakeMeds = meds.filter(med => med.status !== 'taken');
-  const takenList = takenMeds.length
-    ? `<ul class="summary-list">${takenMeds.map(med => `<li class="summary-item is-taken" id="med-${esc(med.id)}-status" tabindex="-1"><span class="summary-mark" aria-hidden="true">${icon('check')}</span><div class="summary-info"><strong>${esc(med.label)}</strong><span class="muted">${timeText(med.reminderTime)}</span></div></li>`).join('')}</ul>`
-    : '<p class="empty-col">None marked taken yet.</p>';
-  const toTakeList = toTakeMeds.length
-    ? `<ul class="summary-list">${toTakeMeds.map(med => `<li class="summary-item"><div class="summary-info"><strong>${esc(med.label)}</strong><span class="muted">${timeText(med.reminderTime)}</span></div><button type="button" class="button secondary mark-btn" data-action="taken" data-id="${esc(med.id)}" aria-label="Mark ${esc(med.label)} taken">Taken</button></li>`).join('')}</ul>`
-    : '<p class="empty-col">All caught up.</p>';
-  return `<section class="panel summary-panel" aria-labelledby="summary-heading">
-    <div class="summary-top">
-      <div><h1 id="summary-heading">Summary</h1><p class="muted summary-meta">${takenMeds.length} taken · ${toTakeMeds.length} to take</p></div>
-      ${button('Add', 'add-med', { style: 'quiet', icon: 'plus' })}
-    </div>
-    <div class="summary-split">
-      <div class="summary-col summary-taken" aria-labelledby="taken-heading"><h2 id="taken-heading">Taken</h2>${takenList}</div>
-      <div class="summary-col summary-todo" aria-labelledby="totake-heading"><h2 id="totake-heading">To take</h2>${toTakeList}</div>
-    </div>
-    <div class="panel-footer summary-footer">
-      <a class="inline-link" href="#medications">Manage schedule</a>
-      <div id="day-reader-slot"></div>
-    </div>
-  </section>`;
+function route() {
+  const name = location.hash.slice(1);
+  if (name !== 'family' && !state.companion) return 'setup';
+  return Object.hasOwn(screens, name) ? name : 'home';
 }
 
 function render() {
-  companionPlayer?.dispose();
-  companionPlayer = undefined;
-  const current = page();
-  stopDay();
-  const active = activeData();
-  const date = dateText(Date.now(), { weekday: 'long', month: 'short', day: 'numeric', timeZone: session?.account.timezone ?? 'Asia/Dhaka' });
-  document.title = `${titles[current]} · Shongi`;
-  document.querySelector('#demo-tag').hidden = Boolean(session);
-  document.querySelector('#account-label').textContent = session ? 'Sign out' : 'Sign in';
-  for (const link of document.querySelectorAll('[data-page]')) {
-    if (link.dataset.page === current) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  }
-  const intro = (title, description) => `<div class="intro"><h1>${title}</h1><p class="muted">${description}</p></div>`;
-  const backHome = current === 'today' ? '' : `<a class="back-home" href="#today">${icon('arrowLeft')} Back to Home</a>`;
-  const unavailable = loadError ? `<p class="muted">${esc(loadError)}</p><div class="panel-footer">${button('Try again', 'retry')}</div>` : '<p class="empty" role="status">Loading your schedule…</p>';
-  const meds = active?.medications ?? [];
-  const calls = active?.upcomingCheckIns ?? [];
-
-  if (current === 'today') {
-    main.innerHTML = `<div class="home-greeting"><span class="date">${icon('calendar')}${date}</span><span class="muted">${session ? `Hello, ${esc(session.account.displayName)}` : 'Sample day'}</span></div>
-      <section class="home-hero" aria-label="Shongi companion and prescription scan">
-        <div class="scene-frame">
-          <video class="conversation-video" poster="./images/conversation-poster.webp" src="./video/shongi-conversation.mp4" loop muted playsinline width="960" height="720" aria-label="Silent looping video of an older woman and man smiling and talking together"></video>
-          <div class="scene-overlay">
-            <a class="scene-companion-link" href="#companion"><span class="companion-avatar">${icon('companion')}</span><span>Talk with Shongi</span></a>
-            <button type="button" class="button scene-play" data-action="play-scene">${icon('play')} Play</button>
-          </div>
-        </div>
-        <a class="scan-banner" href="#scan">
-          ${tile('scan')}
-          <span class="scan-copy"><strong>Scan Prescription</strong><span class="muted">Look up a medicine from its package</span></span>
-          <span class="scan-arrow" aria-hidden="true">${icon('arrowRight')}</span>
-        </a>
-      </section>
-      <button type="button" class="button emergency-btn" data-action="emergency">${icon('alert')}<span>Emergency</span></button>
-      ${summaryPanel(active ? meds : null, unavailable)}`;
-
-    if (active) mountDay(main, active, session?.account.timezone ?? 'Asia/Dhaka', !session);
-    const video = main.querySelector('.conversation-video');
-    const playButton = main.querySelector('[data-action="play-scene"]');
-    function syncPlaybackButton() {
-      const playing = !video.paused && !video.ended;
-      playButton.innerHTML = playing ? `${icon('pause')} Pause` : `${icon('play')} Play`;
-    }
-    for (const event of ['play', 'pause', 'ended']) video.addEventListener(event, syncPlaybackButton);
-    const allowMotion = !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.documentElement.classList.contains('reading-still');
-    if (allowMotion) video.play().catch(syncPlaybackButton);
-    else syncPlaybackButton();
-  }
-  if (current === 'medications') main.innerHTML = `<div class="page-content med-page">${backHome}${intro('Medications', 'Daily schedule, on-time checklist, and ordering.')}${active ? `<div class="stack">${medsPanel(meds, true)}${dayChecklistPanel(active)}${orderMedicinePanel(meds)}</div>` : `<section class="panel">${unavailable}</section>`}</div>`;
-  if (current === 'check-ins') main.innerHTML = `<div class="page-content">${backHome}${intro('Check-ins', 'Plan time to talk with someone you trust.')}${active ? checkInPanel(calls, true) : `<section class="panel">${unavailable}</section>`}</div>`;
-  if (current === 'companion') {
-    main.innerHTML = `<div class="page-content">${backHome}${intro('Talk with Shongi', companionIntro)}
-      <section class="panel talking-companion" aria-labelledby="speaking-heading"><div class="avatar-stage" aria-hidden="true"><div class="avatar-fallback"><i></i></div></div><div class="voice-copy"><h2 id="speaking-heading">Hear Shongi</h2><p class="muted">AI companion</p><blockquote>${greeting}</blockquote>
-      <div class="form-actions">${button('Play greeting', 'greeting', { icon: 'sound' })}<button type="button" class="button secondary" data-action="stop-voice" hidden>Stop speaking</button><button type="button" class="button secondary" data-action="read-reply" hidden>${icon('sound')} Read reply aloud</button></div><p class="voice-status muted" role="status">Ready to talk.</p></div></section>
-      <section class="panel"><div class="panel-top"><div class="panel-heading"><span class="companion-avatar">${icon('companion')}</span><div><h2>Text conversation</h2><p class="muted">AI companion</p></div></div>${session ? '<button type="button" class="button secondary" data-action="clear-chat" hidden>Clear conversation</button>' : ''}</div>
-      ${session ? `<p class="muted">Demo companion: replies are generated on this device. Your messages are not sent anywhere.</p><div class="chat" id="chat-log" role="log" aria-label="Conversation"></div><form id="chat-form" data-form="chat"><div class="chat-form"><label for="chat-message">Your message<textarea id="chat-message" name="message" rows="2" maxlength="1000" required></textarea></label><button class="button" type="submit">Send</button></div><p class="form-error" role="alert"></p></form>` : `<p class="muted">Sign in to start a conversation in your preferred language.</p><div class="panel-footer">${button('Sign in', 'account')}</div>`}</section></div>`;
-    companionPlayer = mountCompanionPlayer(main.querySelector('.talking-companion'));
-    renderMessages();
-  }
-  if (active && current === 'check-ins') decorateContacts(main, calls, session?.account.id);
-  if (current === 'food') {
-    showFoodDiary(main, session?.account.id);
-    const pageContent = main.querySelector('.page-content');
-    if (pageContent) {
-      pageContent.insertAdjacentHTML('afterbegin', `<div class="page-bar">${backHome}<a class="button secondary hotline-link" href="tel:16469" aria-label="Call Shwapno hotline 16469">${icon('phone')}<span>Shwapno · 16469</span></a></div>`);
-    }
-  }
-  if (current === 'games') {
-    showMemoryGame(main);
-    main.querySelector('.page-content')?.insertAdjacentHTML('afterbegin', backHome);
-  }
-  if (current === 'orders') main.innerHTML = `<div class="page-content">${backHome}${intro('Shop for medicine', 'Choose a pharmacy. You’ll review the price, provide any prescription, and complete your purchase on its website.')}<section class="panel"><div class="panel-heading">${tile('bag')}<h2>Choose your pharmacy</h2></div><div class="form-actions panel-footer"><a class="button" href="https://www.arogga.com/category-home/medicines" rel="noreferrer">Shop at Arogga</a><a class="button secondary" href="https://www.lazzpharma.com/" rel="noreferrer">Shop at Lazz Pharma</a></div></section></div>`;
-  if (current === 'scan') main.innerHTML = `<div class="page-content">${backHome}${intro('Scan prescription', 'Look up a medicine using the printed name, strength, and form on its prescription or package.')}<section class="panel"><div class="panel-heading">${tile('scan')}<h2>Prescription lookup is coming later</h2></div><p class="empty">Scanning will be available when the authorized medicine catalog is connected. You can already add medication reminders manually.</p><div class="form-actions panel-footer">${button('Add medication', 'add-med', { icon: 'plus' })}<a class="button secondary" href="#medications">View schedule</a></div></section></div>`;
+  const name = route();
+  const open = [...main.querySelectorAll('details[open]')].map(item => item.dataset.keep);
+  const focused = main.contains(document.activeElement) ? document.activeElement.closest('[data-a]') : null;
+  const bare = ['setup', 'reminder', 'family'].includes(name);
+  $('#app').className = `app ${bare ? 'bare' : ''} on-${name}`;
+  nav.hidden = bare;
+  nav.innerHTML = `<a class="brand" href="#home">${avatar()}<span>সঙ্গী</span></a>
+    ${tabs.map(([key, glyph, bn]) => `<a class="tab tab-${key}" href="#${key}" ${key === name || (key === 'home' && name === 'checkin') ? 'aria-current="page"' : ''}><span>${icon(glyph)}</span>${bn}</a>`).join('')}
+    <div class="nav-end">${button('জরুরি সাহায্য', 'Emergency SOS', 'sos', { style: 'red', glyph: 'alert' })}<a class="switch" href="#family" lang="en">${icon('users')} Family view</a></div>`;
+  main.innerHTML = screens[name]();
+  for (const key of open) main.querySelector(`details[data-keep="${key}"]`)?.setAttribute('open', '');
+  if (focused) main.querySelector(`[data-a="${focused.dataset.a}"]${focused.dataset.id ? `[data-id="${CSS.escape(focused.dataset.id)}"]` : ''}${focused.dataset.v ? `[data-v="${CSS.escape(focused.dataset.v)}"]` : ''}`)?.focus({ preventScroll: true });
+  const chat = main.querySelector('.chat');
+  if (chat) chat.scrollTop = chat.scrollHeight;
 }
 
-function notify(message) {
-  clearTimeout(noticeTimer);
-  notification.textContent = message;
-  noticeTimer = setTimeout(() => { notification.textContent = ''; }, 5000);
-}
-
-function showDialog(title, content) {
-  dialog.innerHTML = `<div class="dialog-top"><h2 id="dialog-title">${title}</h2><button class="button quiet" type="button" data-action="close">${icon('close')} Close</button></div>${content}`;
-  if (!dialog.open) dialog.showModal();
-  (dialog.querySelector('input, a.button, button:not([data-action="close"])') ?? dialog.querySelector('button')).focus();
-}
-
-function menuDialog() {
-  const calls = activeData()?.upcomingCheckIns ?? [];
-  const nextCall = calls[0];
-  const nextNote = nextCall ? `Next: ${esc(nextCall.contactName)} · ${callTime(nextCall)}` : 'Schedule a call with someone you trust';
-  showDialog('More in Shongi', `<div class="menu-list">
-    <a class="menu-item" href="#check-ins" data-close-dialog>${tile('calendar', 'accent')}<span class="menu-item-copy"><strong>Check-ins</strong><span class="muted">${nextNote}</span></span></a>
-    <a class="menu-item" href="#scan" data-close-dialog>${tile('scan')}<span class="menu-item-copy"><strong>Scan prescription</strong><span class="muted">Medicine lookup availability</span></span></a>
-    <a class="menu-item" href="#orders" data-close-dialog>${tile('bag')}<span class="menu-item-copy"><strong>Pharmacy orders</strong><span class="muted">Shop at Arogga or Lazz Pharma</span></span></a>
-    <button type="button" class="menu-item" data-action="reading">${tile('heart')}<span class="menu-item-copy"><strong>Reading settings</strong><span class="muted">Larger text, contrast, less motion</span></span></button>
-    <button type="button" class="menu-item" data-action="help">${tile('help')}<span class="menu-item-copy"><strong>Help &amp; support</strong><span class="muted">How to use Shongi</span></span></button>
-  </div>`);
-}
-
-function safeTelHref(phone) {
-  const cleaned = String(phone ?? '').replace(/[^\d+]/g, '');
-  return /\d{3,}/.test(cleaned) ? `tel:${cleaned}` : '';
-}
-
-function emergencyDialog() {
-  const saved = getEmergencyContact(session?.account.id);
-  const tel = safeTelHref(saved.phone);
-  const calls = activeData()?.upcomingCheckIns ?? [];
-  const nextCall = calls[0];
-  const trustedBlock = tel
-    ? `<a class="button secondary emergency-call" href="${esc(tel)}">${icon('phone')} Call ${esc(saved.name || 'trusted contact')} (${esc(saved.phone)})</a>`
-    : `<p class="muted">No trusted phone number saved on this device yet.</p>`;
-  const checkInHint = nextCall
-    ? `<p class="muted">Upcoming check-in contact: <strong>${esc(nextCall.contactName)}</strong>. <a class="inline-link" href="#check-ins" data-close-dialog>Open check-ins</a></p>`
-    : '';
-  showDialog('Emergency help', `<div class="emergency-panel">
-    <p class="muted">For urgent danger, call local emergency services or a trusted person immediately.</p>
-    <a class="button danger emergency-call" href="tel:999">${icon('phone')} Call 999 · Emergency services</a>
-    <div class="emergency-trusted">
-      <h3>Trusted contact</h3>
-      ${trustedBlock}
-      ${checkInHint}
-      <details>
-        <summary>${tel ? 'Change trusted contact' : 'Save a trusted contact number'}</summary>
-        <form data-form="emergency-contact">
-          <label>Contact name<input name="name" value="${esc(saved.name)}" maxlength="80" placeholder="For example, Amina Rahman"></label>
-          <label>Phone number<input name="phone" type="tel" value="${esc(saved.phone)}" maxlength="24" placeholder="For example, +880 1700-000000"></label>
-          <p class="form-error" role="alert"></p>
-          <div class="form-actions"><button type="submit" class="button secondary">Save on this device</button></div>
-        </form>
-      </details>
-    </div>
-    <p class="muted emergency-note">Shongi cannot dial automatically or monitor emergencies. Tapping a call button opens your device’s phone app.</p>
-  </div>`);
-}
-
-function authDialog(register = false) {
-  showDialog(register ? 'Create your account' : 'Sign in to Shongi', `<form data-form="${register ? 'register' : 'login'}">
-    ${register ? '<label>Your name<input name="displayName" autocomplete="name" maxlength="80" required></label>' : ''}
-    <label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
-    <label>Password<input name="password" type="password" autocomplete="${register ? 'new-password' : 'current-password'}" minlength="12" maxlength="128" required></label>
-    ${register ? '<label>Companion language<select name="language"><option value="bn">Bangla</option><option value="en">English</option></select></label><p class="muted">Use at least 12 characters for your password.</p>' : ''}
-    <p class="form-error" role="alert"></p><div class="form-actions"><button class="button" type="submit">${register ? 'Create account' : 'Sign in'}</button>${button(register ? 'Back to sign in' : 'Create account', register ? 'login' : 'register', { style: 'secondary' })}</div></form>`);
-}
-
-function medDialog(med) {
-  showDialog(med ? 'Edit medication' : 'Add medication', `<form data-form="med" data-id="${esc(med?.id)}"><label>Medicine name<input name="label" value="${esc(med?.label)}" maxlength="120" required></label><label>Daily reminder time<input name="reminderTime" type="time" value="${esc(med?.reminderTime)}" required></label><p class="muted">Use the time from your existing medication schedule.</p><p class="form-error" role="alert"></p><div class="form-actions"><button type="submit" class="button">Save medication</button>${med ? button('Remove', 'remove-med', { id: med.id, style: 'danger' }) : ''}</div></form>`);
-}
-
-function browserLocal(iso) {
-  const date = new Date(iso);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
-
-function callDialog(call) {
-  showDialog(call ? 'Edit check-in' : 'Schedule a check-in', `<form data-form="call" data-id="${esc(call?.id)}"><label>Who will call?<input name="contactName" value="${esc(call?.contactName)}" maxlength="80" required></label><label>Date and time on this device<input name="scheduledAt" type="datetime-local" value="${call ? browserLocal(call.scheduledAt) : ''}" required></label><p class="form-error" role="alert"></p><div class="form-actions"><button type="submit" class="button">Save check-in</button>${call ? button('Cancel check-in', 'remove-call', { id: call.id, style: 'danger' }) : ''}</div></form>`);
-}
-
-function renderMessages() {
-  const chatLog = document.querySelector('#chat-log');
-  if (!chatLog) return;
-  chatLog.innerHTML = `<p class="bubble">${session.account.language === 'bn' ? 'নমস্কার! আজ আপনার দিন কেমন কাটছে?' : 'Hello. How has your day been so far?'}</p>${messages.map(message => `<p class="bubble ${message.role}"><span class="visually-hidden">${message.role === 'user' ? 'You' : 'Shongi'}: </span>${esc(message.content)}</p>`).join('')}`;
-  chatLog.scrollTop = chatLog.scrollHeight;
-  main.querySelector('[data-action="clear-chat"]').hidden = !messages.length;
-  main.querySelector('[data-action="read-reply"]').hidden = !messages.some(message => message.role === 'assistant');
-}
-
-async function handleAction(action, id, target) {
-  if (action === 'greeting') return companionPlayer?.playGreeting();
-  if (action === 'stop-voice') return companionPlayer?.stop();
-  if (action === 'read-reply') {
-    const reply = messages.findLast(message => message.role === 'assistant');
-    if (reply) companionPlayer?.speakReply(reply.content, target);
+/* ---------- actions ---------- */
+function feel(text, level) {
+  if (level === 'fine' || !level) {
+    toast('শুনে ভালো লাগলো · Glad to hear it');
+    speak('শুনে ভালো লাগলো।');
+    location.hash = '#home';
     return;
   }
-  if (action === 'play-scene') {
-    const video = main.querySelector('.conversation-video');
-    if (!video.paused) video.pause();
-    else await video.play().catch(() => { throw new Error('The conversation video could not play. Please try again.'); });
-    return;
-  }
-  if (action === 'menu') return menuDialog();
-  if (action === 'emergency') return emergencyDialog();
-  if (action === 'reading') return readingSettings(showDialog);
-  if (action === 'adherence-yes' || action === 'toggle-day') {
-    const date = target?.dataset.date;
-    if (!date) return;
-    const nextTaken = action === 'adherence-yes' ? true : target.dataset.checked !== 'true';
-    if (!session) {
-      setDemoChecklistDay(date, nextTaken);
-      render();
-      return notify(nextTaken ? 'Marked taken on time.' : 'Day mark cleared.');
-    }
-    await request(`/adherence/${date}`, { method: nextTaken ? 'PUT' : 'DELETE' });
-    await refresh();
-    return notify(nextTaken ? 'Marked taken on time.' : 'Day mark cleared.');
-  }
-  if (!session && action === 'taken') { demoTaken.add(id); render(); notify('Sample dose recorded.'); return; }
-  if (action === 'help') return showDialog('Help & support', '<p class="muted">Use the bottom buttons for Game, Medicine, Food, and Talk. Tap Emergency on Home for urgent numbers, or open More for Check-ins, Pharmacy orders, and Reading settings.</p>');
-  if (action === 'close') return dialog.close();
-  if (action === 'retry') return refresh();
-  if (action === 'login' || action === 'register') return authDialog(action === 'register');
-  if (action === 'account' && session) {
-    await request('/auth/session', { method: 'DELETE' });
-    setSession(null);
+  update(s => store.addAlert(s, { type: 'checkin', text: `Check-in answer: ${text}` }));
+  if (level === 'urgent') return sos();
+  showDialog('একটু বিশ্রাম নিন', `<p>Family view-তে সতর্কতা দেখানো হচ্ছে। কষ্ট বাড়লে জরুরি বোতাম চাপুন।</p><p class="note" lang="en">Prototype: the alert is visible only in this browser. Call your family if you need them.</p>${button('জরুরি সাহায্য', 'Emergency SOS', 'sos', { style: 'red', glyph: 'alert' })}`);
+}
+const heard = text => feel(text, store.healthConcern(text) ?? (/ভালো|ঠিক আছি|fine|good/i.test(text.normalize('NFC')) ? 'fine' : 'unwell'));
+
+function say(text) {
+  const answer = store.reply(text);
+  const concern = store.healthConcern(text);
+  update(s => {
+    s.chat.push({ from: 'me', text }, { from: 'shongi', text: answer });
+    s.chat = s.chat.slice(-20);
+    if (concern) store.addAlert(s, { type: 'checkin', text: `Said to Shongi: ${text}` });
+  });
+  speak(answer);
+}
+
+function addItems(text) {
+  const items = store.parseItems(text);
+  if (!items.length) return;
+  update(s => s.bazar.push(...items.map(item => ({ id: store.newId(), text: item }))));
+  toast('তালিকায় যোগ হয়েছে · Saved to your list');
+}
+
+const actions = {
+  pick: ({ v }) => { picked = v; render(); },
+  'voice-sample': () => { const saved = state.companion; state.companion = picked; speak('আমি সঙ্গী। আমি আপনার সাথে আছি।'); state.companion = saved; },
+  start: () => { update(s => { s.companion = picked; }); location.hash = '#home'; },
+  take: ({ id }) => { update(s => store.markTaken(s, id)); toast('খেয়েছেন, ধন্যবাদ · Marked as taken'); },
+  'take-home': ({ id }) => { actions.take({ id }); reminderId = undefined; location.hash = '#home'; },
+  snooze: ({ id }) => { update(s => store.snooze(s, id)); reminderId = undefined; toast('১০ মিনিট পরে মনে করিয়ে দেব · I will remind you in 10 minutes'); location.hash = '#home'; },
+  'say-dose': ({ id }) => { const dose = state.meds.find(med => med.id === id); if (dose) speak(`${state.profile.name}, ${timeBn(dose.time)}, ${dose.bn} খাওয়ার সময়।`); },
+  'open-dose': ({ id }) => { reminderId = id; location.hash = '#reminder'; },
+  feel: ({ v }) => feel(`${feelings[v][1]} (${feelings[v][0]})`, feelings[v][2]),
+  'speak-feeling': (_, target) => listen(target, heard),
+  say: ({ v }) => say(v),
+  'speak-chat': (_, target) => listen(target, say),
+  'speak-item': (_, target) => listen(target, addItems),
+  'remove-item': ({ id }) => update(s => { s.bazar = s.bazar.filter(item => item.id !== id); }),
+  'remove-med': ({ id }) => { if (confirm('Remove this medicine?')) update(s => { s.meds = s.meds.filter(med => med.id !== id); }); },
+  resolve: ({ id }) => update(s => Object.assign(s.alerts.find(item => item.id === id) ?? {}, { resolved: true })),
+  'to-profile': () => { const box = $('#profile'); box.open = true; box.querySelector('[name="parentPhone"]').focus(); },
+  sos,
+  scan: () => scan(),
+  'scan-pick': ({ v }) => scan(Number(v)),
+  close: () => dialog.close(),
+  play: ({ v }) => { game = newGame(v); render(); },
+  quit: () => { game = undefined; render(); },
+  'hide-list': () => { game.hidden = true; render(); },
+  guess: ({ v }) => {
+    const right = game.wanted.includes(v);
+    if (right) game.found.push(v);
+    game.message = right ? 'ঠিক!' : 'এটা ছিল না, আবার চেষ্টা করুন';
     render();
-    return notify('Signed out.');
-  }
-  if (!session) return authDialog();
-  if (action === 'clear-chat') {
-    messages = [];
-    return render();
-  }
-  if (action === 'add-med') return medDialog();
-  if (action === 'add-call') return callDialog();
-  if (action === 'edit-med') {
-    const medication = data?.medications.find(item => item.id === id);
-    if (medication) medDialog(medication);
-    return;
-  }
-  if (action === 'edit-call') {
-    const call = data?.upcomingCheckIns.find(item => item.id === id);
-    if (call) callDialog(call);
-    return;
-  }
-  if (action === 'taken' && data) {
-    await request(`/medications/${id}/confirmations/${data.date}`, { method: 'PUT' });
-    await refresh();
-    document.getElementById(`med-${id}-status`)?.focus({ preventScroll: true });
-    return notify('Dose recorded.');
-  }
-  if (action === 'remove-med' || action === 'remove-call') {
-    const isMed = action === 'remove-med';
-    showDialog(isMed ? 'Remove this medication?' : 'Cancel this check-in?', `<form data-form="delete" data-kind="${isMed ? 'medications' : 'check-ins'}" data-id="${esc(id)}"><p class="muted">${isMed ? 'The reminder and its recorded confirmations will be removed.' : 'The call will be removed from your schedule.'}</p><p class="form-error" role="alert"></p><div class="form-actions"><button class="button danger" type="submit">${isMed ? 'Remove medication' : 'Cancel check-in'}</button>${button('Keep it', isMed ? 'edit-med' : 'edit-call', { id, style: 'secondary' })}</div></form>`);
-  }
-}
-
-async function submit(form) {
-  const body = Object.fromEntries(new FormData(form));
-  const kind = form.dataset.form;
-  const id = form.dataset.id;
-  if (kind === 'order') {
-    const medicineName = String(body.medicineName ?? '').trim();
-    if (!medicineName) throw new Error('Enter or choose a medicine name.');
-    const pharmacy = body.pharmacy === 'lazzpharma' ? 'lazzpharma' : 'arogga';
-    const pharmacyLabel = pharmacy === 'lazzpharma' ? 'Lazz Pharma' : 'Arogga';
-    const result = session
-      ? await request('/orders/request', { method: 'POST', body: { medicineName, quantity: Number(body.quantity || 1), pharmacy } })
-      : {
-          directOrderAvailable: false,
-          checkoutUrl: pharmacy === 'lazzpharma' ? 'https://www.lazzpharma.com/' : 'https://www.arogga.com/category-home/medicines',
-          message: 'Direct pharmacy API ordering is not connected yet. Continue on the pharmacy website to confirm price, provide any prescription, and place your order.',
-        };
-    const resultBox = form.querySelector('#order-result');
-    resultBox.hidden = false;
-    resultBox.innerHTML = `<p><strong>${esc(medicineName)}</strong> (${esc(body.quantity || 1)}×) · ${esc(pharmacyLabel)}</p><p class="muted">${esc(result.message)}</p><a class="button" href="${esc(result.checkoutUrl)}" rel="noreferrer">Continue to ${esc(pharmacyLabel)}</a>`;
-    return;
-  }
-  if (kind === 'emergency-contact') {
-    const phone = String(body.phone ?? '').trim();
-    if (phone && !safeTelHref(phone)) throw new Error('Enter a valid phone number with at least 3 digits, or leave both fields blank to clear.');
-    saveEmergencyContact(session?.account.id, body.name, phone);
-    emergencyDialog();
-    return notify(phone ? 'Trusted contact saved on this device.' : 'Trusted contact cleared.');
-  }
-  if (kind === 'login' || kind === 'register') {
-    if (kind === 'register') body.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dhaka';
-    const account = await request(`/auth/${kind}`, { method: 'POST', body, authenticated: false });
-    setSession(account);
-    dialog.close();
+  },
+  answer: ({ v }) => {
+    const right = quizzes[game.kind].questions[game.index][2] === v;
+    if (right) game.index++;
+    game.message = right ? 'ঠিক!' : 'আবার চেষ্টা করুন';
     render();
-    await refresh();
-    return notify('Signed in.');
-  }
-  if (kind === 'chat') {
-    const activeSession = session;
-    const message = body.message.trim();
-    if (!message) throw new Error('Enter a message to start chatting.');
-    const reply = await request('/companion/reply', { method: 'POST', body: { message, history: messages.slice(-8) } });
-    if (session !== activeSession) return;
-    messages.push({ role: 'user', content: message }, { role: 'assistant', content: reply.reply });
-    renderMessages();
-    form.reset();
-    document.querySelector('#chat-message')?.focus();
-    return;
-  }
-  if (kind === 'delete') {
-    await request(`/${form.dataset.kind}/${id}`, { method: 'DELETE' });
-  } else if (kind === 'med' || kind === 'call') {
-    const path = kind === 'med' ? '/medications' : '/check-ins';
-    if (kind === 'call') body.scheduledAt = new Date(body.scheduledAt).toISOString();
-    await request(id ? `${path}/${id}` : path, { method: id ? 'PUT' : 'POST', body });
-  }
-  dialog.close();
-  await refresh();
-  notify(kind === 'delete' ? 'Schedule updated.' : 'Saved.');
-}
+  },
+};
 
-document.addEventListener('click', async event => {
-  if (event.target.closest('[data-close-dialog]') && dialog.open) dialog.close();
-  const fillMed = event.target.closest('[data-fill-med]');
-  if (fillMed) {
-    const input = document.querySelector('#order-form [name="medicineName"]');
-    if (input) { input.value = fillMed.dataset.fillMed; input.focus(); }
-    return;
-  }
-  const target = event.target.closest('[data-action]');
+document.addEventListener('click', event => {
+  const target = event.target.closest('[data-a]');
   if (!target) return;
-  target.disabled = true;
-  try {
-    await handleAction(target.dataset.action, target.dataset.id, target);
-  } catch (error) {
-    notify(error.message);
-  } finally {
-    target.disabled = false;
-  }
+  if (target.dataset.a === 'to-profile') event.preventDefault();
+  actions[target.dataset.a]?.(target.dataset, target);
 });
 
-document.addEventListener('submit', async event => {
+document.addEventListener('submit', event => {
   const form = event.target.closest('[data-form]');
   if (!form) return;
   event.preventDefault();
-  const submitButton = form.querySelector('[type="submit"]');
-  if (submitButton.disabled) return;
-  const errorBox = form.querySelector('.form-error');
-  submitButton.disabled = true;
-  errorBox.textContent = '';
-  try {
-    await submit(form);
-  } catch (error) {
-    if (form.isConnected) errorBox.textContent = error.message;
-    else notify(error.message);
-  } finally {
-    submitButton.disabled = false;
+  const body = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
+  const kind = form.dataset.form;
+  if (kind === 'med') {
+    if (!body.en) return;
+    form.reset();
+    update(s => s.meds.push({ id: store.newId(), en: body.en, bn: body.bn || body.en, time: body.time, since: store.dateKey() }));
+    return toast('Medicine added');
   }
-});
-
-dialog.addEventListener('close', () => {
-  if (document.documentElement.classList.contains('reading-still')) {
-    main.querySelector('.conversation-video')?.pause();
+  if (kind === 'profile') {
+    if (!body.name) return;
+    update(s => Object.assign(s.profile, body));
+    return toast('Saved on this device');
   }
+  if (!body.text) return;
+  form.reset();
+  ({ feeling: heard, chat: say, item: addItems })[kind](body.text);
 });
 
 window.addEventListener('hashchange', () => {
   if (location.hash === '#main') return;
+  stopListening();
+  window.speechSynthesis?.cancel();
+  if (dialog.open) dialog.close();
+  if (route() !== 'games') game = undefined;
+  if (route() !== 'setup') picked = undefined;
   render();
-  main.focus({ preventScroll: true });
   window.scrollTo(0, 0);
+  main.focus({ preventScroll: true });
 });
-for (const decoration of document.querySelectorAll('[data-icon]')) decoration.innerHTML = icon(decoration.dataset.icon);
+
+// Another tab (parent or family) changed the data.
+let stale = false;
+window.addEventListener('storage', event => {
+  if (event.key !== store.KEY) return;
+  state = store.load(undefined, state);
+  if (main.contains(document.activeElement) && document.activeElement.matches('input')) stale = true;
+  else render();
+});
+main.addEventListener('focusout', () => setTimeout(() => {
+  if (stale && !main.querySelector('input:focus')) { stale = false; render(); }
+}));
+
+// Open the full-screen reminder once per dose, and again after a snooze runs out.
+const announced = new Map();
+function checkReminder() {
+  if (route() !== 'home' || dialog.open) return;
+  const dose = store.dueDose(state);
+  if (!dose) return;
+  const mark = `${store.dateKey()}:${state.snooze[dose.id] ?? 0}`;
+  if (announced.get(dose.id) === mark) return;
+  announced.set(dose.id, mark);
+  reminderId = dose.id;
+  location.hash = '#reminder';
+  speak(`${state.profile.name}, ${dose.bn} খাওয়ার সময় হয়েছে।`);
+}
+let day = store.dateKey();
+setInterval(() => {
+  if (day !== store.dateKey()) { day = store.dateKey(); render(); }
+  checkReminder();
+}, 20_000);
+
+window.speechSynthesis?.getVoices();
 render();
-await refresh();
+checkReminder();

@@ -45,4 +45,7 @@ test('state survives a save and load, and bad data falls back to a sample', () =
   assert.equal(store.load(storage).companion, 'boy');
   memory.set(store.KEY, '{broken');
   assert.equal(store.load(storage).companion, null);
+  const blocked = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
+  store.save(state, blocked);
+  assert.equal(store.load(blocked, state), state);
 });

@@ -41,16 +41,16 @@ export function seed(now = new Date()) {
   };
 }
 
-export function load(storage = globalThis.localStorage) {
+export function load(storage, fallback) {
   try {
-    const state = JSON.parse(storage.getItem(KEY));
+    const state = JSON.parse((storage ?? localStorage).getItem(KEY));
     if (state?.meds && state.profile) return state;
-  } catch { /* Start fresh below. */ }
-  return seed();
+  } catch { /* Use the fallback below. */ }
+  return fallback ?? seed();
 }
 
-export function save(state, storage = globalThis.localStorage) {
-  try { storage.setItem(KEY, JSON.stringify(state)); } catch { /* Blocked or full: keep this visit working. */ }
+export function save(state, storage) {
+  try { (storage ?? localStorage).setItem(KEY, JSON.stringify(state)); } catch { /* Blocked or full: keep this visit working. */ }
 }
 
 export function todaysDoses(state, now = new Date()) {
