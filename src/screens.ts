@@ -8,7 +8,7 @@ import { avatar, dateText, doseTime, esc, prefs, t, tel } from './ui.js';
 
 export type ScreenState = {
   email: string; user: string; familyOwner: string; care: Care; familyCare: Care; links: FamilyLink[];
-  food: Food[]; reminderId: string; reminderDay: string; highlightedAlert: string; pendingInvite: string; picked: 'girl' | 'boy';
+  food: Food[]; reminderId: string; reminderDay: string; highlightedAlert: string; pendingInvite: string;
   status: string; android: Awaited<ReturnType<typeof androidStatus>> | null; pushOn: boolean;
   chat: { me: boolean; text: string }[];
 };
@@ -42,13 +42,21 @@ export function authScreen(v: ScreenState) {
       : '<p role="status">' + t('যত্নের সার্ভার এখনো সংযুক্ত নয়।', 'The care server has not been configured.') + '</p>') + '</section>';
 }
 
-export function setupScreen(v: ScreenState) {
-  const choice = (key: 'girl' | 'boy', name: string) => '<button type="button" class="model ' + (v.picked === key ? 'on' : '') +
-    '" data-a="pick" data-id="' + key + '" aria-pressed="' + (v.picked === key) + '">' +
-    '<img src="./images/' + key + '.webp" alt=""><strong>' + name + '</strong></button>';
-  return '<section class="screen setup"><h1>' + t('আপনার সঙ্গী বেছে নিন', 'Choose your companion') + '</h1>' +
-    '<div class="models">' + choice('girl', t('মেয়ে', 'Girl')) + choice('boy', t('ছেলে', 'Boy')) + '</div><div class="actions">' +
-    btn(t('কণ্ঠ শুনুন', 'Hear the voice'), 'voice-sample', 'soft', 'sound') + btn(t('শুরু করুন', 'Get started'), 'start') + '</div></section>';
+export function setupScreen(v: ScreenState, contact: boolean) {
+  if (contact) {
+    return '<section class="screen setup"><h1>' + t('দরকারে কাকে ফোন করবেন?', 'Who should you call for help?') + '</h1><p>' +
+      t('এই নম্বরে ফোন করার বোতাম সঙ্গীতে দেখাবে।', 'Shongi will show a button to call this number.') + '</p>' +
+      '<form class="card fields setup-card" data-form="setup-contact">' +
+      field(t('পরিবারের ফোন (ঐচ্ছিক)', 'Family phone (optional)'), 'family_phone', v.care.profile.family_phone, 'type="tel" maxlength="24" autocomplete="tel"') +
+      submit(t('সেটআপ শেষ করুন', 'Finish setup')) + '</form>' +
+      link(t('ওষুধে ফিরুন', 'Back to medicines'), '#setup') + '</section>';
+  }
+  return '<section class="screen setup"><h1>' + t('প্রতিদিন কী ওষুধ খান?', 'What medicines do you take every day?') + '</h1><p>' +
+    t('প্রতিটি ওষুধের নাম ও খাওয়ার সময় যোগ করুন।', 'Add the name and time for each daily medicine.') + '</p>' +
+    '<div class="card setup-card">' + medForm() + '</div>' +
+    (v.care.medicines.length ? '<div class="setup-card">' + doseList(v.care, false) + '</div>' : '') +
+    link(v.care.medicines.length ? t('এগিয়ে যান', 'Continue') : t('ওষুধ ছাড়া এগিয়ে যান', 'Continue without medicines'),
+      '#setup/contact') + '</section>';
 }
 
 export function homeScreen(v: ScreenState) {
@@ -254,7 +262,7 @@ export function settingsScreen(v: ScreenState) {
       field(t('রক্তের গ্রুপ', 'Blood group'), 'blood', p.blood, 'maxlength="12"') +
       field(t('অ্যালার্জি', 'Allergies'), 'allergy', p.allergy, 'maxlength="120"') +
       submit(t('সংরক্ষণ করুন', 'Save profile')) + '</form></div><div class="actions">' +
-      link(t('সঙ্গী বদলান', 'Change companion'), '#setup', 'soft') + btn(t('বের হন', 'Sign out'), 'sign-out', 'soft') + '</div>' : '') + '</section>';
+      btn(t('বের হন', 'Sign out'), 'sign-out', 'soft') + '</div>' : '') + '</section>';
 }
 
 export function foodScreen(v: ScreenState) {

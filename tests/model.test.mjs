@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addDays, dateKey, doseHistory, emptyCare, healthConcern, loadPreferences, parseItems, todayDoses } from '../src/model.ts';
+import { addDays, careSetupKey, dateKey, doseHistory, emptyCare, healthConcern, loadPreferences, needsCareSetup, parseItems, todayDoses } from '../src/model.ts';
 
 const medicine = {
   id: 'original', owner_id: 'parent', name: 'Example medicine', local_name: '',
@@ -13,6 +13,15 @@ test('empty care and legacy preferences do not seed test medicines or profile de
   const prefs = loadPreferences({ getItem: key => key === 'shongi.v2' ? '{"companion":"boy","meds":["sample"]}' : null });
   assert.equal(prefs.companion, 'boy');
   assert.equal(emptyCare().profile.name, '');
+});
+
+test('care setup is tracked per account and linked family can go straight to the app', () => {
+  const storage = new Map([[careSetupKey('returning-parent'), '1']]);
+  const browser = { getItem: key => storage.get(key) ?? null };
+  const links = [{ owner_id: 'new-parent', family_id: 'family', email: 'family@example.test', code: 'invite' }];
+  assert.equal(needsCareSetup('new-parent', links, browser), true);
+  assert.equal(needsCareSetup('returning-parent', links, browser), false);
+  assert.equal(needsCareSetup('family', links, browser), false);
 });
 
 test('dose identity uses its schedule time zone, including across midnight', () => {

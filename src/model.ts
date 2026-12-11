@@ -15,6 +15,11 @@ export const emptyProfile: Profile = { name: '', parent_phone: '', family_phone:
 export const emptyCare = (): Care => ({ profile: { ...emptyProfile }, medicines: [], logs: [], alerts: [], checkins: [], groceries: [] });
 export const defaults: Preferences = { language: 'bn', large: false, contrast: false, motion: false, companion: null, ai: false };
 export const KEY = 'shongi.v2';
+// shortcut: completion is stored per browser, move it to the profile if it needs to follow the account across devices.
+export const careSetupKey = (user: string) => 'shongi.care-setup.' + user;
+export function needsCareSetup(user: string, links: FamilyLink[], storage: Pick<Storage, 'getItem'> = localStorage) {
+  return !storage.getItem(careSetupKey(user)) && !links.some(link => link.family_id === user);
+}
 export const SHOPS = [
   { bn: 'স্বপ্ন', en: 'Shwapno', tel: '16469' },
   { bn: 'মীনা বাজার', en: 'Meena Bazar', tel: '01933117755' },

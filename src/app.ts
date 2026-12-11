@@ -1,7 +1,7 @@
 import config from './config.js';
 import * as api from './api.js';
 import { icon } from './icons.js';
-import { emptyCare, healthConcern, isId, parseItems, todayDoses } from './model.js';
+import { careSetupKey, emptyCare, healthConcern, isId, needsCareSetup, parseItems, todayDoses } from './model.js';
 import type { Checkin } from './model.js';
 import { androidAlarmSettings, androidStatus, clearNotifications, enablePush, isAndroid, refreshNativePush, releasePhoto, syncNative } from './native.js';
 import * as screens from './screens.js';
@@ -13,11 +13,12 @@ const main = $('#main');
 const dialog = $<HTMLDialogElement>('#dialog');
 const state: ScreenState = {
   user: '', email: '', care: emptyCare(), familyCare: emptyCare(), familyOwner: '', links: [], food: [],
-  reminderId: '', reminderDay: '', highlightedAlert: '', pendingInvite: '', picked: prefs.companion ?? 'girl', status: '',
+  reminderId: '', reminderDay: '', highlightedAlert: '', pendingInvite: '', status: '',
   android: null, pushOn: Boolean(localStorage.getItem('shongi.push.device')), chat: [],
 };
 const routes: Record<string, (state: ScreenState) => string> = {
-  auth: screens.authScreen, setup: screens.setupScreen, home: screens.homeScreen, reminder: screens.reminderScreen,
+  auth: screens.authScreen, setup: (view) => screens.setupScreen(view, location.hash === '#setup/contact'),
+  home: screens.homeScreen, reminder: screens.reminderScreen,
   checkin: screens.checkinScreen, meds: screens.medsScreen, talk: screens.talkScreen, bazar: screens.bazarScreen,
   games: gamesScreen, family: screens.familyScreen, settings: screens.settingsScreen, food: screens.foodScreen,
 };
@@ -47,7 +48,8 @@ function route() {
   if (name === 'settings') return name;
   if (!state.user) return 'auth';
   if (name === 'family' || name === 'reminder') return name;
-  if (!prefs.companion) return 'setup';
+  if (needsCareSetup(state.user, state.links)) return 'setup';
+  if (name === 'setup') return 'home';
   return Object.hasOwn(routes, name) && name !== 'auth' ? name : 'home';
 }
 function familyPhone() {
@@ -362,12 +364,12 @@ async function saveMedicine(body: Record<string, string>, previous: string | nul
   await refresh(true);
   toast(t('সময়সূচি সংরক্ষিত।', 'Schedule saved.'));
 }
+function saveProfile(owner: string, body: Record<string, string>) {
+  return api.insert('profiles?on_conflict=id', { ...body, id: owner }, 'resolution=merge-duplicates,return=minimal');
+}
 type Action = (data: DOMStringMap, target: HTMLElement) => unknown;
 const actions: Record<string, Action> = {
   close: () => dialog.close(),
-  pick: ({ id }) => { state.picked = id === 'boy' ? 'boy' : 'girl'; render(); },
-  'voice-sample': () => speak(t('আমি সঙ্গী। আমি আপনার সাথে আছি।', 'I’m Shongi. I’m here with you.'), state.picked),
-  start: () => { applyPreferences({ companion: state.picked }); if (location.hash === '#home') render(); else location.hash = '#home'; },
   sos,
   'open-dose': ({ id, day }) => { location.hash = '#reminder/' + id + '/' + day; },
   take: ({ id, day }) => recordDose(id!, day!, true, false),
@@ -458,9 +460,21 @@ const forms: Record<string, FormAction> = {
     await refresh(true);
   },
   profile: async (body) => {
-    await api.insert('profiles?on_conflict=id', { ...body, id: state.user }, 'resolution=merge-duplicates,return=minimal');
+    await saveProfile(state.user, body);
     await refresh(true);
     toast(t('তথ্য সংরক্ষিত।', 'Profile saved.'));
+  },
+  'setup-contact': async ({ family_phone }) => {
+    const owner = state.user;
+    if (family_phone) {
+      if (!/^[+0-9 ()-]+$/.test(family_phone) || !tel(family_phone)) {
+        throw new Error(t('সঠিক ফোন নম্বর লিখুন।', 'Enter a valid phone number.'));
+      }
+      await saveProfile(owner, { family_phone });
+    }
+    if (state.user !== owner) return;
+    localStorage.setItem(careSetupKey(owner), '1');
+    location.hash = '#home';
   },
   preferences: (body) => {
     const language = body.language === 'en' ? 'en' : 'bn';
