@@ -278,3 +278,53 @@ dialog::backdrop { background: rgb(11 38 44 / .55); }
 }
 .listening { outline: .35rem solid var(--amber); outline-offset: .2rem; }
 @keyframes pulse { 50% { transform: scale(1.03); } }
+/* Shared controls and accessibility */
+[hidden] { display: none !important; }
+.tools { position: sticky; inset-block-start: 0; z-index: 4; background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.tools-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: .25rem .5rem; max-width: 80rem; margin-inline: auto; padding: .35rem .75rem; }
+.tools a, .tools button { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 2.75rem; padding: .2rem .45rem; border-radius: .75rem; font-size: .95rem; font-weight: 700; }
+.tools a { color: var(--primary); }
+.tools .tool-call { background: var(--tint); }
+.tools .tool-sos { background: var(--red); color: #fff; }
+.tools .icon { width: 1.15em; height: 1.15em; }
+.connection { margin-bottom: 1rem; padding: .6rem 1rem; border: 1px solid var(--line); background: var(--surface); border-radius: 1rem; }
+.auth form { width: min(100%, 30rem); text-align: start; }
+.card h2 { margin-block-end: .5rem; }
+.settings .actions, .fields, details[open] > :not(summary), .dialog-top + * { margin-block-start: .6rem; }
+.fields select { min-height: 3rem; border: 2px solid var(--line); border-radius: .75rem; padding: .45rem; color: var(--text); background: var(--surface); font: inherit; }
+.fields .toggle { display: flex; align-items: center; gap: .7rem; }
+.toggle input[type="checkbox"] { width: 1.35rem; min-width: 1.35rem; height: 1.35rem; min-height: 1.35rem; accent-color: var(--primary); }
+.saved li > div { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.saved li .btn, .schedule .btn { width: auto; min-height: 2.75rem; }
+.saved .type { margin-block-start: .4rem; }
+.schedule { display: grid; gap: .45rem; padding: .55rem 0; overflow-wrap: anywhere; }
+.schedule + .schedule { border-top: 1px solid var(--line); }
+.schedule .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.week { display: flex; gap: .45rem; flex-wrap: wrap; justify-content: space-between; }
+.week small { font-size: .82rem; }
+.alert.highlight { outline: 3px solid var(--red); scroll-margin-top: 6rem; }
+.bubble, .alert { overflow-wrap: anywhere; }
+#prescription-preview { display: block; width: 100%; max-height: 40vh; object-fit: contain; }
+#invite-url { width: 100%; margin-block: .5rem; }
+html.large-text { font-size: 120%; }
+html.contrast { --text: #061c25; --muted: #243d48; --primary: #074b55; --primary-deep: #073a43; --line: #7b939a; --green: #104b30; --red: #90191e; }
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+.talk .controls { position: sticky; bottom: calc(6.25rem + env(safe-area-inset-bottom)); z-index: 2; gap: .45rem; }
+.talk .controls .btn { min-height: 2.75rem; }
+@media (min-width: 64rem) {
+  .app:not(.bare) .tools { margin-left: 17rem; }
+  .tools-inner { padding-inline: 2rem; }
+  .talk .controls { top: 4.5rem; bottom: auto; }
+  .settings, .diary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings > .head, .diary > .head { grid-column: 1 / -1; }
+}
+@media (max-width: 32rem) {
+  .tools-inner { gap: .2rem; }
+  .tools a, .tools button { font-size: .82rem; padding-inline: .3rem; }
+  .tools a[href="#home"] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tab { font-size: 1rem; }
+  .tab-meds > span { width: min(4.25rem, 100%); }
+  .talk .controls .chips { display: none; }
+  .talk .controls { padding: .55rem; }
+  .tools .tool-call { margin-inline-start: auto; }
+}

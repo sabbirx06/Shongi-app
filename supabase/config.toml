@@ -1,0 +1,7 @@
+project_id = "shongi"
+
+[functions.dispatch]
+verify_jwt = false
+
+[functions.talk]
+verify_jwt = false

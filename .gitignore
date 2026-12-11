@@ -1,2 +1,12 @@
 .DS_Store
 node_modules/
+dist/
+.env*
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/signing/
+android/app/google-services.json
+supabase/.temp/
+.validation/
