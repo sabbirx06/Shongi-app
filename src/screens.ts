@@ -77,7 +77,8 @@ export function reminderScreen(v: ScreenState) {
   const doses = todayDoses(v.care).filter(dose => !dose.taken);
   const dose = v.reminderId ? doses.find(item => item.id === v.reminderId && (!v.reminderDay || item.day === v.reminderDay)) :
     doses.find(item => item.due) ?? doses[0];
-  if (!dose) return '<section class="screen reminder"><h1>' + t('কোনো বাকি ডোজ নেই', 'No pending dose') + '</h1>' + link(t('হোম', 'Home'), '#home') + '</section>';
+  if (!dose) return '<section class="screen reminder"><h1>' + (v.status ? t('ডোজ দেখতে ইন্টারনেটে যুক্ত হন', 'Connect to load this dose') :
+    t('কোনো বাকি ডোজ নেই', 'No pending dose')) + '</h1>' + link(t('হোম', 'Home'), '#home') + '</section>';
   const data = idData(dose.id) + ' data-day="' + esc(dose.day) + '"';
   return '<section class="screen reminder"><a class="close" href="#home" aria-label="' + t('বন্ধ করুন', 'Close') + '">' + icon('x') +
     '</a><div class="card photo"><div class="strip" aria-hidden="true">' + '<i></i>'.repeat(10) + '</div><h2>' + esc(doseName(dose)) +

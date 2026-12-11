@@ -3,7 +3,7 @@ import * as api from './api.js';
 import { icon } from './icons.js';
 import { emptyCare, healthConcern, isId, parseItems, todayDoses } from './model.js';
 import type { Checkin } from './model.js';
-import { androidAlarmSettings, androidStatus, clearNotifications, enablePush, isAndroid, refreshNativePush, syncNative } from './native.js';
+import { androidAlarmSettings, androidStatus, clearNotifications, enablePush, isAndroid, refreshNativePush, releasePhoto, syncNative } from './native.js';
 import * as screens from './screens.js';
 import type { ScreenState } from './screens.js';
 import { gamesScreen, gameActions, closeGame } from './play.js';
@@ -560,7 +560,11 @@ dialog.addEventListener('change', event => {
   $('#prescription-entry').hidden = !file;
 });
 dialog.addEventListener('close', () => {
-  if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; }
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = '';
+    void releasePhoto().catch(() => {});
+  }
   if (recorder?.state === 'recording') recorder.stop();
 });
 
@@ -570,8 +574,11 @@ function settingsStatus() {
     if (route() === 'settings' && !editing()) render();
   }).catch(() => {});
 }
+$('.skip').addEventListener('click', event => {
+  event.preventDefault();
+  main.focus();
+});
 window.addEventListener('hashchange', () => {
-  if (location.hash === '#main') return;
   stopListening();
   window.speechSynthesis?.cancel();
   voicePlayback?.pause();

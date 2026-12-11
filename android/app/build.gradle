@@ -1,0 +1,76 @@
+import groovy.json.JsonSlurper
+import groovy.json.JsonOutput
+
+plugins { id 'com.android.application' }
+
+def appUrl = providers.gradleProperty('appUrl').getOrElse('http://127.0.0.1:8000')
+def uri = new URI(appUrl)
+def validHost = uri.host && !uri.userInfo && !uri.query && !uri.fragment
+def validPath = uri.rawPath == (uri.normalize().rawPath) && !uri.rawPath.contains('%') && !uri.rawPath.contains('//')
+def debugHttp = uri.scheme == 'http' && uri.host in ['127.0.0.1', 'localhost', '10.0.2.2']
+if (!validHost || !validPath || (uri.scheme != 'https' && !debugHttp)) {
+    throw new GradleException('appUrl must be an HTTPS site URL or a local debug URL.')
+}
+def signingFile = rootProject.file('signing/keystore.properties')
+def signing = new Properties()
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+def firebaseFile = file('google-services.json')
+def firebase = firebaseFile.exists() ? new JsonSlurper().parse(firebaseFile) : null
+def client = firebase?.client?.find { it.client_info.android_client_info.package_name == 'app.shongi' }
+if (firebase && !client) throw new GradleException('google-services.json does not include app.shongi.')
+
+android {
+    namespace 'app.shongi'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'app.shongi'
+        minSdk 30
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+        buildConfigField 'String', 'APP_URL', JsonOutput.toJson(appUrl.replaceAll('/$', '') + '/')
+        if (client) {
+            resValue 'string', 'google_app_id', client.client_info.mobilesdk_app_id
+            resValue 'string', 'google_api_key', client.api_key.first().current_key
+            resValue 'string', 'gcm_defaultSenderId', firebase.project_info.project_number
+            resValue 'string', 'project_id', firebase.project_info.project_id
+        }
+    }
+    buildFeatures { buildConfig true }
+    buildTypes {
+        debug { manifestPlaceholders = [cleartext: debugHttp] }
+        release {
+            manifestPlaceholders = [cleartext: false]
+        }
+    }
+    signingConfigs {
+        release {
+            if (signingFile.exists()) {
+                storeFile rootProject.file(signing.getProperty('storeFile', 'signing/shongi-demo.jks'))
+                storePassword signing.getProperty('storePassword', '')
+                keyAlias signing.getProperty('keyAlias', '')
+                keyPassword signing.getProperty('keyPassword', '')
+            }
+        }
+    }
+    buildTypes.release.signingConfig = signingConfigs.release
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'com.google.firebase:firebase-messaging:25.0.1'
+}
+
+tasks.configureEach {
+    if (name in ['preReleaseBuild', 'validateSigningRelease']) {
+        doFirst {
+            if (uri.scheme != 'https' || !signingFile.exists() || !client) {
+                throw new GradleException('Release requires HTTPS appUrl, signing/keystore.properties, and app/google-services.json.')
+            }
+        }
+    }
+}

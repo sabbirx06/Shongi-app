@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Shongi</string>
+    <string name="open_reminder">Shongi · সঙ্গী</string>
+    <string name="medicine_en">Open Shongi for your scheduled medicine.</string>
+    <string name="medicine_bn">ওষুধের সময় হয়েছে। সঙ্গী খুলুন।</string>
+    <string name="care_alert">Open Shongi to view a care alert. · সতর্কতা দেখতে সঙ্গী খুলুন।</string>
+    <string name="medicine_channel">Medicine reminders</string>
+    <string name="family_channel">Family alerts</string>
+    <string name="retry">Try again · আবার চেষ্টা করুন</string>
+    <string name="server_unavailable">Could not open Shongi. Check your connection. · সঙ্গী খোলা যায়নি। ইন্টারনেট দেখুন।</string>
+    <string name="select_photo">Prescription photo</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F4F5F2</item>
+        <item name="android:navigationBarColor">#F4F5F2</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">#14606A</item>
+    </style>
+</resources>

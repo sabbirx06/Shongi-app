@@ -19,7 +19,7 @@ function native(action: string, payload?: object): Promise<NativeStatus> {
   if (!bridge) return Promise.reject(new Error('Android bridge unavailable'));
   const request = ++requestId;
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { pending.delete(request); reject(new Error('Android did not respond.')); }, 15_000);
+    const timer = setTimeout(() => { pending.delete(request); reject(new Error('Android did not respond.')); }, action === 'enable-push' ? 120_000 : 15_000);
     pending.set(request, result => {
       clearTimeout(timer);
       pending.delete(request);
@@ -31,6 +31,7 @@ function native(action: string, payload?: object): Promise<NativeStatus> {
 }
 export const androidStatus = () => native('status');
 export const androidAlarmSettings = () => native('alarm-settings');
+export const releasePhoto = () => isAndroid ? native('clear-photo') : Promise.resolve();
 export const syncNative = (owner: string, care: Care, language: Preferences['language']) => isAndroid ? native('schedule', {
   owner, language,
   medicines: care.medicines.map(({ id, local_time, zone, first_day, last_day }) => ({ id, local_time, zone, first_day, last_day })),
