@@ -39,22 +39,25 @@ const policy = "default-src 'self'; script-src 'self'; style-src 'self' https://
   "font-src https://fonts.gstatic.com; img-src 'self' blob:; media-src 'self' blob:; " +
   "connect-src 'self' " + publicConfig.url + "; base-uri 'none'; form-action 'self'; object-src 'none'";
 const meta = '<meta http-equiv="Content-Security-Policy" content="' + policy + '">';
-await writeFile('dist/index.html', page.replace('<title>', meta + '\n  <title>'));
-const modules = [];
-const version = createHash('sha256').update(JSON.stringify(publicConfig));
+const worker = await readFile('sw.js', 'utf8');
+const version = createHash('sha256').update(JSON.stringify(publicConfig)).update(page).update(worker);
+const modules = new Map();
 for (const file of (await readdir('src')).filter(name => name.endsWith('.ts') && !name.endsWith('.d.ts')).sort()) {
   const source = await readFile('src/' + file, 'utf8');
-  const output = file.replace(/\.ts$/, '.js');
-  await writeFile('dist/' + output, stripTypeScriptTypes(source), 'utf8');
-  version.update(source);
-  modules.push('./' + output);
+  modules.set('./' + file.replace(/\.ts$/, '.js'), stripTypeScriptTypes(source));
+  version.update(file).update(source);
 }
-const shell = ['./', './index.html', './styles.css', './manifest.webmanifest', './images/boy.webp', './images/girl.webp', './images/shongi-192.png', './images/shongi-512.png', './config.js', ...modules];
-for (const asset of shell.filter(path => !['./', './config.js'].includes(path) && !modules.includes(path))) {
-  version.update(await readFile('dist/' + asset));
-}
-const worker = await readFile('sw.js', 'utf8');
-version.update(worker);
+const assetsToCache = ['./styles.css', './manifest.webmanifest', './images/boy.webp', './images/girl.webp', './images/shongi-192.png', './images/shongi-512.png'];
+for (const asset of assetsToCache) version.update(await readFile('dist/' + asset));
+const buildId = version.digest('hex').slice(0, 16);
+const appAssets = new Set(['./styles.css', './config.js', ...modules.keys()]);
+const versioned = path => appAssets.has(path) ? path + '?v=' + buildId : path;
+// New HTML must miss the previous service worker's cache for its scripts and styles.
+const versionReferences = source => source.replace(/(["'])(\.\/[\w.-]+)\1/g,
+  (_, quote, path) => quote + versioned(path) + quote);
+await writeFile('dist/index.html', versionReferences(page).replace('<title>', meta + '\n  <title>'));
+for (const [path, source] of modules) await writeFile('dist/' + path, versionReferences(source), 'utf8');
+const shell = ['./', './index.html', ...assetsToCache, './config.js', ...modules.keys()].map(versioned);
 await writeFile('dist/config.js', 'export default ' + JSON.stringify(publicConfig) + ';\n');
 await writeFile('dist/android-update.json', JSON.stringify(androidUpdate) + '\n');
-await writeFile('dist/sw.js', worker.replace('__SHONGI_CACHE__', 'shongi-' + version.digest('hex').slice(0, 16)).replace('__SHONGI_SHELL__', JSON.stringify(shell)));
+await writeFile('dist/sw.js', worker.replace('__SHONGI_CACHE__', 'shongi-' + buildId).replace('__SHONGI_SHELL__', JSON.stringify(shell)));
