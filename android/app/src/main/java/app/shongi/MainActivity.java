@@ -26,6 +26,8 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import androidx.core.content.FileProvider;
 import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
@@ -48,6 +50,7 @@ public final class MainActivity extends Activity {
     private static final int MICROPHONE = 12;
     private static final int PHOTO = 13;
     private WebView web;
+    private OnBackInvokedCallback webBack;
     private View retry;
     private PermissionRequest microphone;
     private record PushPermission(JavaScriptReplyProxy reply, JSONObject result) {}
@@ -83,6 +86,10 @@ public final class MainActivity extends Activity {
             });
         }
         web.setWebViewClient(new WebViewClient() {
+            @Override public void doUpdateVisitedHistory(WebView view, String url, boolean reload) {
+                updateBackNavigation();
+            }
+
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return true;
                 Uri url = request.getUrl();
@@ -177,6 +184,7 @@ public final class MainActivity extends Activity {
         if (savedState != null && web.restoreState(savedState) != null) {
             startUrl = BuildConfig.APP_URL;
             retry.setVisibility(View.GONE);
+            updateBackNavigation();
         } else load(target(getIntent()));
     }
 
@@ -303,7 +311,32 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); Reminders.replan(this, false); }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); load(target(intent)); }
     @Override protected void onSaveInstanceState(Bundle state) { web.saveState(state); super.onSaveInstanceState(state); }
+
+    private void updateBackNavigation() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
+        if (web.canGoBack()) {
+            if (webBack != null) return;
+            webBack = web::goBack;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, webBack);
+        } else if (webBack != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(webBack);
+            webBack = null;
+        }
+    }
+
+    @SuppressLint("GestureBackNavigation") // The WebView uses this path on Android 12 and earlier.
     @SuppressWarnings("deprecation")
-    @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
-    @Override protected void onDestroy() { clearPhoto(); web.destroy(); super.onDestroy(); }
+    @Override public void onBackPressed() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && webBack != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(webBack);
+        }
+        clearPhoto();
+        web.destroy();
+        super.onDestroy();
+    }
 }
