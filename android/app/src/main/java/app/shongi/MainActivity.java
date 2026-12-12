@@ -71,6 +71,7 @@ public final class MainActivity extends Activity {
         firebase = !FirebaseApp.getApps(this).isEmpty();
         Reminders.channels(this);
         web = new WebView(this);
+        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " ShongiAndroid/" + BuildConfig.VERSION_CODE);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);

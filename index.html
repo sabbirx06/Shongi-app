@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
+  <script type="module" src="./android-update.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to main content</a>
@@ -23,6 +24,13 @@
     <main id="main" tabindex="-1"></main>
   </div>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <dialog id="android-update" aria-labelledby="android-update-title">
+    <h2 id="android-update-title" data-en="Shongi update available">সঙ্গীর নতুন সংস্করণ এসেছে</h2>
+    <form method="dialog" class="actions">
+      <a class="btn primary" data-en="Download update">আপডেট ডাউনলোড করুন</a>
+      <button class="btn soft" data-en="Later">পরে</button>
+    </form>
+  </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <noscript>Shongi needs JavaScript.</noscript>
 </body>

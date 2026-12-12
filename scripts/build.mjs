@@ -8,6 +8,17 @@ const publicConfig = {
   vapid: process.env.SHONGI_VAPID_PUBLIC_KEY ?? '',
   ai: process.env.SHONGI_ENABLE_AI === 'true',
 };
+const tag = process.env.SHONGI_ANDROID_RELEASE_TAG;
+let androidUpdate = {};
+if (tag) {
+  const repository = process.env.GITHUB_REPOSITORY ?? '';
+  const versionCode = Number(process.env.GITHUB_RUN_NUMBER);
+  if (!/^v\d+\.\d+\.\d+-test\.\d+$/.test(tag) || !/^[\w-]+\/[\w.-]+$/.test(repository) ||
+      !Number.isInteger(versionCode) || versionCode < 2 || versionCode > 2100000000) {
+    throw new Error('Invalid Android test release metadata.');
+  }
+  androidUpdate = { versionCode, downloadUrl: 'https://github.com/' + repository + '/releases/download/' + tag + '/shongi.apk' };
+}
 if (publicConfig.url) {
   const url = new URL(publicConfig.url);
   if (url.protocol !== 'https:' && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(url.origin)) {
@@ -45,4 +56,5 @@ for (const asset of shell.filter(path => !['./', './config.js'].includes(path) &
 const worker = await readFile('sw.js', 'utf8');
 version.update(worker);
 await writeFile('dist/config.js', 'export default ' + JSON.stringify(publicConfig) + ';\n');
+await writeFile('dist/android-update.json', JSON.stringify(androidUpdate) + '\n');
 await writeFile('dist/sw.js', worker.replace('__SHONGI_CACHE__', 'shongi-' + version.digest('hex').slice(0, 16)).replace('__SHONGI_SHELL__', JSON.stringify(shell)));

@@ -5,7 +5,7 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "lint": "npm run build && node --check dist/app.js && node --check dist/sw.js && git diff --check",
+    "lint": "npm run build && node --check dist/app.js && node --check dist/android-update.js && node --check dist/sw.js && git diff --check",
     "test": "node --test tests/*.test.mjs",
     "start": "node scripts/serve.mjs"
   }

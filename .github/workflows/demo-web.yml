@@ -24,6 +24,7 @@ jobs:
       SHONGI_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SHONGI_SUPABASE_PUBLISHABLE_KEY }}
       SHONGI_VAPID_PUBLIC_KEY: ${{ vars.SHONGI_VAPID_PUBLIC_KEY }}
       SHONGI_ENABLE_AI: ${{ vars.SHONGI_ENABLE_AI }}
+      SHONGI_ANDROID_RELEASE_TAG: ${{ inputs.release_tag }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -88,8 +89,10 @@ jobs:
       - name: Build and verify signed APK
         env:
           APP_URL: ${{ needs.web.outputs.app_url }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          ./gradlew :app:assembleRelease :app:lintRelease "-PappUrl=$APP_URL"
+          ./gradlew :app:assembleRelease :app:lintRelease "-PappUrl=$APP_URL" \
+            "-PappVersionCode=$GITHUB_RUN_NUMBER" "-PappVersionName=${RELEASE_TAG#v}"
           cp app/build/outputs/apk/release/app-release.apk shongi.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs shongi.apk
           sha256sum shongi.apk > shongi.apk.sha256
@@ -100,22 +103,8 @@ jobs:
             android/shongi.apk
             android/shongi.apk.sha256
           if-no-files-found: error
-  deploy:
-    needs: [web, android]
-    runs-on: ubuntu-latest
-    outputs:
-      page_url: ${{ steps.pages.outputs.page_url }}
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
-    steps:
-      - uses: actions/deploy-pages@v4
-        id: pages
   release:
-    needs: deploy
+    needs: [web, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -127,9 +116,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
-          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+          PAGE_URL: ${{ needs.web.outputs.app_url }}
         run: |
           sha256sum --check shongi.apk.sha256
           printf 'Open [Shongi on the web](%s) or install the Android APK below. Both use commit `%s`.\n' "$PAGE_URL" "$GITHUB_SHA" > release-notes.md
           gh release create "$RELEASE_TAG" shongi.apk shongi.apk.sha256 --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --prerelease --title "Shongi $RELEASE_TAG" --notes-file release-notes.md
+  deploy:
+    needs: [web, release]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: pages

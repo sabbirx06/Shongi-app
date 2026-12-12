@@ -62,7 +62,7 @@ Keep `storeFile=signing/shongi-demo.jks` in the signing properties so it matches
 [Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path android/signing/keystore.properties).Path)) | gh secret set SHONGI_ANDROID_SIGNING_PROPERTIES_BASE64
 ```
 
-Run the workflow from `main` with an unused tag such as `v1.0.0-test.1`. It tests the web build, builds and verifies the signed APK, deploys Pages, and publishes the APK and SHA-256 checksum as a [GitHub prerelease](https://github.com/sabbirx06/Shongi-app/releases). Open the website from the release notes and install `shongi.apk` on an Android phone. Use the linked parent and family accounts to check that activity syncs between them.
+Run the workflow from `main` with an unused tag such as `v1.0.0-test.2`. It tests the web build, verifies the signed APK, and publishes it with its SHA-256 checksum as a [GitHub prerelease](https://github.com/sabbirx06/Shongi-app/releases). The workflow then deploys Pages, which can offer the APK to older installs once it is available. Open the website from the release notes and install `shongi.apk` on an Android phone. Use the linked parent and family accounts to check that activity syncs between them.
 
 ## Build and sign Android
 
@@ -90,5 +90,6 @@ Run this journey twice using the same web commit. Use the signed APK for one par
 4. Revoke family access. Confirm parent data disappears from the Family view and that a previously opened alert can no longer be acknowledged. Verify a new parent alert is never shown on the revoked account.
 5. At a phone and desktop width, turn on larger Bangla text and check the sticky SOS and call controls. Try Bazar quantity and monthly readback, the pinned Talk composer, matching pairs, Read My Day, a family recording, food diary, and prescription photo review. Confirm a photo entry is saved only after its review checkbox is checked. Keep test emergency calls at the dialer screen.
 6. On Android with gesture navigation turned on, open a second Shongi screen and swipe Back to return to the previous screen. When the WebView history is empty, verify Back returns to the previous task or Home.
+7. Open an older signed Android build after publishing a new release. Verify the update prompt opens the APK download and that Android installs it over the existing app. Open the updated app and confirm the prompt is gone.
 
 Distribute the verified hosted URL, the signed APK from the same commit, and the untouched judge account pair.

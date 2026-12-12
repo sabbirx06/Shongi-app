@@ -26,8 +26,8 @@ android {
         applicationId 'app.shongi'
         minSdk 30
         targetSdk 36
-        versionCode 1
-        versionName '1.0.0'
+        versionCode Integer.parseInt(providers.gradleProperty('appVersionCode').getOrElse('1'))
+        versionName providers.gradleProperty('appVersionName').getOrElse('1.0.0')
         buildConfigField 'String', 'APP_URL', JsonOutput.toJson(appUrl.replaceAll('/$', '') + '/')
         if (client) {
             resValue 'string', 'google_app_id', client.client_info.mobilesdk_app_id
