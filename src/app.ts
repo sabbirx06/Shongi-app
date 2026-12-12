@@ -1,7 +1,7 @@
 import config from './config.js';
 import * as api from './api.js';
 import { icon } from './icons.js';
-import { careSetupKey, emptyCare, healthConcern, isId, needsCareSetup, parseItems, todayDoses } from './model.js';
+import { careSetupKey, emptyCare, healthConcern, isId, mentionsMedicine, needsCareSetup, parseItems, todayDoses } from './model.js';
 import type { Checkin } from './model.js';
 import { androidAlarmSettings, androidStatus, clearNotifications, enablePush, isAndroid, refreshNativePush, releasePhoto, syncNative } from './native.js';
 import * as screens from './screens.js';
@@ -264,7 +264,7 @@ async function say(message: string) {
   if (concern) {
     answer = t('আপনি পরিবারকে ফোন করতে পারেন বা SOS চাপতে পারেন।', 'You can call your family or press SOS.');
     void checkin(message, concern);
-  } else if (/ওষুধ|ঔষধ|medicine/i.test(message)) {
+  } else if (mentionsMedicine(message)) {
     answer = t('ওষুধের পাতায় আপনার সময়সূচি দেখুন।', 'Open Medicines to see your schedule.');
   } else if (prefs.ai && config.ai) {
     try {

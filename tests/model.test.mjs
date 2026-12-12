@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addDays, careSetupKey, dateKey, doseHistory, emptyCare, healthConcern, loadPreferences, needsCareSetup, parseItems, todayDoses } from '../src/model.ts';
+import { addDays, careSetupKey, dateKey, doseHistory, emptyCare, healthConcern, loadPreferences, mentionsMedicine, needsCareSetup, parseItems, todayDoses } from '../src/model.ts';
 
 const medicine = {
   id: 'original', owner_id: 'parent', name: 'Example medicine', local_name: '',
@@ -70,4 +70,11 @@ test('spoken lists keep quantities and Bangla and English concerns are recognize
   assert.equal(healthConcern('আমার শ্বাস নিতে কষ্ট হচ্ছে'), 'urgent');
   assert.equal(healthConcern('I am not well'), 'unwell');
   assert.equal(healthConcern('ভালো আছি'), null);
+});
+
+test('Talk recognizes medicine questions transcribed in Bangla and English', () => {
+  for (const phrase of ['মেডিসিন কখন', 'হোয়েন ইজ মাই মেডিসিন', 'ওষুধ কখন?', 'ঔষধ কখন?', 'When are my medicines?']) {
+    assert.equal(mentionsMedicine(phrase), true, phrase);
+  }
+  assert.equal(mentionsMedicine('আজ কী করলেন?'), false);
 });

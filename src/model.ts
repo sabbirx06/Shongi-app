@@ -84,6 +84,7 @@ export function loadPreferences(storage: Pick<Storage, 'getItem'> = localStorage
 }
 
 export const parseItems = (text: string) => text.split(/[,\n।]|(?:^|\s)(?:আর|এবং|and)(?=\s|$)/i).map(item => item.trim()).filter(Boolean);
+export const mentionsMedicine = (text: string) => /ওষুধ|ঔষধ|মেডিসিন|\bmedicines?\b/i.test(text.normalize('NFC'));
 export function healthConcern(text: string): 'urgent' | 'unwell' | null {
   const value = text.normalize('NFC');
   if (/শ্বাস|দম বন্ধ|breath/i.test(value)) return 'urgent';
