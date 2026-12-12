@@ -1,5 +1,6 @@
 import { loadPreferences } from './model.js';
 import type { Preferences } from './model.js';
+import { androidListen, androidSpeak, hasNativeVoice } from './native.js';
 
 export const prefs = loadPreferences();
 export const t = (bn: string, en: string) => prefs.language === 'bn' ? bn : en;
@@ -33,6 +34,11 @@ export const avatar = (size = '', companion = prefs.companion) =>
   '<img class="avatar ' + size + '" src="./images/' + (companion === 'boy' ? 'boy' : 'girl') + '.webp" alt="">';
 
 export function speak(text: string, companion = prefs.companion) {
+  const unavailable = () => toast(t('এই ডিভাইসে বাংলা কণ্ঠ নেই।', 'Speech is unavailable on this device.'));
+  if (hasNativeVoice) {
+    void androidSpeak(prefs.language, text, companion === 'boy').catch(unavailable);
+    return;
+  }
   if (!window.speechSynthesis) return toast(t('এই ব্রাউজারে কণ্ঠ নেই।', 'Speech is unavailable in this browser.'));
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = t('bn-BD', 'en');
@@ -43,6 +49,7 @@ export function speak(text: string, companion = prefs.companion) {
   }
   utterance.pitch = companion === 'boy' ? 0.85 : 1.1;
   utterance.rate = 0.9;
+  utterance.onerror = event => { if (event.error !== 'canceled' && event.error !== 'interrupted') unavailable(); };
   speechSynthesis.cancel();
   speechSynthesis.speak(utterance);
 }
@@ -53,9 +60,11 @@ type Recognition = {
   onend: (() => void) | null;
 };
 let recognition: Recognition | undefined;
+let nativeListening: Promise<unknown> | undefined;
 export function stopListening() {
   const active = recognition;
   recognition = undefined;
+  nativeListening = undefined;
   active?.abort();
   document.querySelector('.listening')?.classList.remove('listening');
 }
@@ -65,8 +74,22 @@ export function listen(target: HTMLElement, onText: (text: string) => void) {
     toast(t('শোনা যাচ্ছে না, নিচে লিখুন।', 'Voice input is unavailable. You can type instead.'));
     document.querySelector<HTMLElement>('.type input')?.focus();
   };
+  if (recognition || nativeListening) return stopListening();
+  if (hasNativeVoice) {
+    const active = nativeListening = androidListen(prefs.language);
+    target.classList.add('listening');
+    void active.then(({ text }) => {
+      if (nativeListening !== active) return;
+      stopListening();
+      if (text?.trim()) onText(text);
+    }, () => {
+      if (nativeListening !== active) return;
+      stopListening();
+      fallback();
+    });
+    return;
+  }
   if (!Recognition) return fallback();
-  if (recognition) return stopListening();
   const active: Recognition = recognition = new Recognition();
   active.lang = t('bn-BD', 'en-US');
   active.onresult = event => { const text = event.results[0][0].transcript; stopListening(); onText(text); };

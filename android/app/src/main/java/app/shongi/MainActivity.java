@@ -12,6 +12,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
@@ -39,7 +41,10 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 public final class MainActivity extends Activity {
     private static final URI HOME = URI.create(BuildConfig.APP_URL);
@@ -50,13 +55,18 @@ public final class MainActivity extends Activity {
     private static final int MICROPHONE = 12;
     private static final int PHOTO = 13;
     private static final int INSTALL_PERMISSION = 14;
+    private static final int VOICE_INPUT = 15;
     private WebView web;
     private AppUpdate update;
     private OnBackInvokedCallback webBack;
     private View retry;
     private PermissionRequest microphone;
     private record PushPermission(JavaScriptReplyProxy reply, JSONObject result) {}
+    private record VoiceInput(JavaScriptReplyProxy reply, JSONObject result) {}
     private PushPermission pushPermission;
+    private VoiceInput voiceInput;
+    private TextToSpeech speech;
+    private final CompletableFuture<Boolean> speechReady = new CompletableFuture<>();
     private ValueCallback<Uri[]> chooser;
     private Uri captured;
     private File capturedFile;
@@ -75,7 +85,8 @@ public final class MainActivity extends Activity {
         Reminders.channels(this);
         web = new WebView(this);
         web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() +
-            " ShongiAndroid/" + BuildConfig.VERSION_CODE + " ShongiInAppUpdate");
+            " ShongiAndroid/" + BuildConfig.VERSION_CODE + " ShongiInAppUpdate ShongiNativeVoice");
+        speech = new TextToSpeech(this, status -> web.post(() -> speechReady.complete(status == TextToSpeech.SUCCESS)));
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
@@ -209,6 +220,17 @@ public final class MainActivity extends Activity {
             result.put("notifications", hasNotifications).put("exact", Reminders.exact(this)).put("fcm", firebase);
             switch (action) {
                 case "status": break;
+                case "listen":
+                    if (voiceInput != null) throw new IllegalArgumentException("Voice input already open");
+                    startActivityForResult(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLanguage(request.getString("language")))
+                        .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1), VOICE_INPUT);
+                    voiceInput = new VoiceInput(reply, result);
+                    return;
+                case "speak":
+                    speak(request, reply, result);
+                    return;
                 case "schedule": Reminders.replace(this, request); break;
                 case "clear":
                     Reminders.clear(this);
@@ -244,6 +266,32 @@ public final class MainActivity extends Activity {
             try { result.put("error", "Android action could not be completed."); } catch (JSONException ignored) {}
         }
         reply.postMessage(result.toString());
+    }
+
+    private static String speechLanguage(String language) {
+        if ("bn".equals(language)) return "bn-BD";
+        if ("en".equals(language)) return "en-US";
+        throw new IllegalArgumentException("Unsupported speech language");
+    }
+
+    private void speak(JSONObject request, JavaScriptReplyProxy reply, JSONObject result) throws JSONException {
+        String text = request.getString("text");
+        Locale language = Locale.forLanguageTag(speechLanguage(request.getString("language")));
+        float pitch = request.optBoolean("lowPitch") ? 0.85f : 1.1f;
+        if (text.trim().isEmpty() || text.length() > TextToSpeech.getMaxSpeechInputLength()) throw new IllegalArgumentException("Invalid speech text");
+        speechReady.thenAccept(ready -> {
+            if (isDestroyed() || isFinishing()) return;
+            boolean spoken = false;
+            if (ready && speech.setLanguage(language) >= TextToSpeech.LANG_AVAILABLE) {
+                speech.setPitch(pitch);
+                speech.setSpeechRate(0.9f);
+                spoken = speech.speak(text, TextToSpeech.QUEUE_FLUSH, null, result.optString("request")) == TextToSpeech.SUCCESS;
+            }
+            try {
+                if (!spoken) result.put("error", "Android speech is unavailable for this language.");
+                reply.postMessage(result.toString());
+            } catch (JSONException ignored) {}
+        });
     }
 
     private void replyWithToken(JavaScriptReplyProxy reply, JSONObject result) {
@@ -293,6 +341,17 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == INSTALL_PERMISSION) update.onPermissionReturn();
+        if (request == VOICE_INPUT && voiceInput != null) {
+            VoiceInput input = voiceInput;
+            voiceInput = null;
+            List<String> matches = result == RESULT_OK && data != null ?
+                data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) : null;
+            try {
+                if (matches != null && !matches.isEmpty() && matches.get(0) != null) input.result.put("text", matches.get(0));
+                else if (result != RESULT_CANCELED) input.result.put("error", "Android voice input did not recognize speech.");
+                input.reply.postMessage(input.result.toString());
+            } catch (JSONException ignored) {}
+        }
         if (request != PHOTO || chooser == null) return;
         Uri selected = result != RESULT_OK ? null : data != null && data.getData() != null ? data.getData() : captured;
         chooser.onReceiveValue(selected == null ? null : new Uri[]{selected});
@@ -352,6 +411,7 @@ public final class MainActivity extends Activity {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(webBack);
         }
         clearPhoto();
+        speech.shutdown();
         web.destroy();
         super.onDestroy();
     }
