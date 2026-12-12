@@ -81,7 +81,10 @@ function render() {
   if (focused?.dataset.a && !dialog.open) {
     const selector = '[data-a="' + CSS.escape(focused.dataset.a) + '"]' +
       (focused.dataset.id ? '[data-id="' + CSS.escape(focused.dataset.id) + '"]' : '');
-    document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+    const replacement = document.querySelector<HTMLElement>(selector);
+    if (name === 'games' && (!replacement || replacement.matches(':disabled'))) {
+      main.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+    } else replacement?.focus({ preventScroll: true });
   }
   const chat = main.querySelector<HTMLElement>('.chat');
   if (chat) chat.scrollTop = chat.scrollHeight;
