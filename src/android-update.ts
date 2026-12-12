@@ -24,9 +24,14 @@ if (dialog && installed) {
       if (!response.ok) return;
       const url = updateDownload(installed, await response.json());
       if (!url || offered || document.hidden || document.querySelector('dialog[open]')) return;
-      dialog.querySelector('a')!.href = url;
-      if (document.documentElement.lang === 'en') {
+      const link = dialog.querySelector('a')!;
+      link.href = url;
+      const english = document.documentElement.lang === 'en';
+      if (english) {
         for (const element of dialog.querySelectorAll<HTMLElement>('[data-en]')) element.textContent = element.dataset.en!;
+      }
+      if (navigator.userAgent.includes(' ShongiInAppUpdate')) {
+        link.textContent = english ? 'Install update' : 'আপডেট ইনস্টল করুন';
       }
       dialog.showModal();
       offered = true;

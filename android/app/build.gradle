@@ -4,6 +4,8 @@ import groovy.json.JsonOutput
 plugins { id 'com.android.application' }
 
 def appUrl = providers.gradleProperty('appUrl').getOrElse('http://127.0.0.1:8000')
+def updateRepository = providers.gradleProperty('appUpdateRepository').getOrElse('sabbirx06/Shongi-app')
+if (!(updateRepository ==~ /[\w-]+\/[\w.-]+/)) throw new GradleException('Invalid appUpdateRepository.')
 def uri = new URI(appUrl)
 def validHost = uri.host && !uri.userInfo && !uri.query && !uri.fragment
 def validPath = uri.rawPath == (uri.normalize().rawPath) && !uri.rawPath.contains('%') && !uri.rawPath.contains('//')
@@ -29,6 +31,7 @@ android {
         versionCode Integer.parseInt(providers.gradleProperty('appVersionCode').getOrElse('1'))
         versionName providers.gradleProperty('appVersionName').getOrElse('1.0.0')
         buildConfigField 'String', 'APP_URL', JsonOutput.toJson(appUrl.replaceAll('/$', '') + '/')
+        buildConfigField 'String', 'UPDATE_REPOSITORY', JsonOutput.toJson(updateRepository)
         if (client) {
             resValue 'string', 'google_app_id', client.client_info.mobilesdk_app_id
             resValue 'string', 'google_api_key', client.api_key.first().current_key

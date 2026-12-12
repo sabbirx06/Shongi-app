@@ -1,1 +1,4 @@
-<paths><cache-path name="prescriptions" path="prescription/" /></paths>
+<paths>
+    <cache-path name="prescriptions" path="prescription/" />
+    <cache-path name="updates" path="update/" />
+</paths>

@@ -9,6 +9,8 @@
     <string name="retry">Try again · আবার চেষ্টা করুন</string>
     <string name="server_unavailable">Could not open Shongi. Check your connection. · সঙ্গী খোলা যায়নি। ইন্টারনেট দেখুন।</string>
     <string name="select_photo">Prescription photo</string>
+    <string name="update_downloading">Downloading Shongi update…</string>
+    <string name="update_failed">Could not install the Shongi update. Try again.</string>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:statusBarColor">#F4F5F2</item>

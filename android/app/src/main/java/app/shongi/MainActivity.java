@@ -49,7 +49,9 @@ public final class MainActivity extends Activity {
     private static final int NOTIFICATIONS = 11;
     private static final int MICROPHONE = 12;
     private static final int PHOTO = 13;
+    private static final int INSTALL_PERMISSION = 14;
     private WebView web;
+    private AppUpdate update;
     private OnBackInvokedCallback webBack;
     private View retry;
     private PermissionRequest microphone;
@@ -64,6 +66,7 @@ public final class MainActivity extends Activity {
     @SuppressLint("SetJavaScriptEnabled")
     @Override public void onCreate(Bundle savedState) {
         super.onCreate(savedState);
+        update = new AppUpdate(this, savedState);
         File[] photos = new File(getCacheDir(), "prescription").listFiles((dir, name) -> name.startsWith("capture-") && name.endsWith(".jpg"));
         if (photos != null) for (File photo : photos) {
             if (photo.lastModified() < System.currentTimeMillis() - 86_400_000) photo.delete();
@@ -71,7 +74,8 @@ public final class MainActivity extends Activity {
         firebase = !FirebaseApp.getApps(this).isEmpty();
         Reminders.channels(this);
         web = new WebView(this);
-        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " ShongiAndroid/" + BuildConfig.VERSION_CODE);
+        web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() +
+            " ShongiAndroid/" + BuildConfig.VERSION_CODE + " ShongiInAppUpdate");
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
@@ -95,6 +99,12 @@ public final class MainActivity extends Activity {
                 if (!request.isForMainFrame()) return true;
                 Uri url = request.getUrl();
                 if (containsPage(url)) return false;
+                if (AppUpdate.isRelease(url.toString())) {
+                    if (request.hasGesture() && view.getUrl() != null && containsPage(Uri.parse(view.getUrl()))) {
+                        update.start(url.toString(), INSTALL_PERMISSION);
+                    }
+                    return true;
+                }
                 String scheme = url.getScheme();
                 try {
                     if ("tel".equals(scheme) && url.getSchemeSpecificPart().matches("\\+?[0-9]{3,24}")) {
@@ -282,6 +292,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == INSTALL_PERMISSION) update.onPermissionReturn();
         if (request != PHOTO || chooser == null) return;
         Uri selected = result != RESULT_OK ? null : data != null && data.getData() != null ? data.getData() : captured;
         chooser.onReceiveValue(selected == null ? null : new Uri[]{selected});
@@ -311,7 +322,11 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() { super.onResume(); Reminders.replan(this, false); }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); load(target(intent)); }
-    @Override protected void onSaveInstanceState(Bundle state) { web.saveState(state); super.onSaveInstanceState(state); }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        update.save(state);
+        web.saveState(state);
+        super.onSaveInstanceState(state);
+    }
 
     private void updateBackNavigation() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;

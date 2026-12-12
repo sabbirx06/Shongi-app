@@ -92,7 +92,8 @@ jobs:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           ./gradlew :app:assembleRelease :app:lintRelease "-PappUrl=$APP_URL" \
-            "-PappVersionCode=$GITHUB_RUN_NUMBER" "-PappVersionName=${RELEASE_TAG#v}"
+            "-PappVersionCode=$GITHUB_RUN_NUMBER" "-PappVersionName=${RELEASE_TAG#v}" \
+            "-PappUpdateRepository=$GITHUB_REPOSITORY"
           cp app/build/outputs/apk/release/app-release.apk shongi.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs shongi.apk
           sha256sum shongi.apk > shongi.apk.sha256
