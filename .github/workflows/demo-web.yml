@@ -85,7 +85,6 @@ jobs:
           printf '%s' "$SHONGI_FIREBASE_CONFIG_BASE64" | base64 --decode > app/google-services.json
           printf '%s' "$SHONGI_ANDROID_KEYSTORE_BASE64" | base64 --decode > signing/shongi-demo.jks
           printf '%s' "$SHONGI_ANDROID_SIGNING_PROPERTIES_BASE64" | base64 --decode > signing/keystore.properties
-      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
       - name: Build and verify signed APK
         env:
           APP_URL: ${{ needs.web.outputs.app_url }}
