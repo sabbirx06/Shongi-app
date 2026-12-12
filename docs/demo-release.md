@@ -42,7 +42,27 @@ Set `OPENAI_API_KEY`, `SHONGI_OPENAI_MODEL`, and `SHONGI_SITE_ORIGINS` in Edge F
 
 ## Host the web build
 
-Set `SHONGI_SUPABASE_URL`, `SHONGI_SUPABASE_PUBLISHABLE_KEY`, and `SHONGI_VAPID_PUBLIC_KEY`. Publish `dist/` from `npm run build` on the demo HTTPS host. On the existing GitHub repository, the manual **Build and deploy judge web app** workflow uses these repository variables and builds and lints the Android debug variant before publishing. Enable GitHub Actions as the Pages source first. Use the URL from the workflow output as the judge link and Android `appUrl`. A dedicated demo origin keeps browser sessions and push scoped to the demo site. [GitHub Pages custom workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
+Set `SHONGI_SUPABASE_URL`, `SHONGI_SUPABASE_PUBLISHABLE_KEY`, and `SHONGI_VAPID_PUBLIC_KEY` as repository Actions variables. Enable GitHub Actions as the Pages source. The **Publish Shongi test release** workflow uses the configured Pages URL to build the Android wrapper from the same commit as the hosted app. [GitHub Pages custom workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
+
+## Publish to the test channel
+
+Set these repository Actions secrets using Base64-encoded file contents. Keep the signing files private and reuse the same keystore for later test APKs.
+
+| Secret | Source file |
+| --- | --- |
+| `SHONGI_FIREBASE_CONFIG_BASE64` | `android/app/google-services.json` |
+| `SHONGI_ANDROID_KEYSTORE_BASE64` | `android/signing/shongi-demo.jks` |
+| `SHONGI_ANDROID_SIGNING_PROPERTIES_BASE64` | `android/signing/keystore.properties` |
+
+Keep `storeFile=signing/shongi-demo.jks` in the signing properties so it matches the CI path. With GitHub CLI installed and authenticated, add the secrets from the repository root.
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path android/app/google-services.json).Path)) | gh secret set SHONGI_FIREBASE_CONFIG_BASE64
+[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path android/signing/shongi-demo.jks).Path)) | gh secret set SHONGI_ANDROID_KEYSTORE_BASE64
+[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path android/signing/keystore.properties).Path)) | gh secret set SHONGI_ANDROID_SIGNING_PROPERTIES_BASE64
+```
+
+Run the workflow from `main` with an unused tag such as `v1.0.0-test.1`. It tests the web build, builds and verifies the signed APK, deploys Pages, and publishes the APK and SHA-256 checksum as a [GitHub prerelease](https://github.com/sabbirx06/Shongi-app/releases). Open the website from the release notes and install `shongi.apk` on an Android phone. Use the linked parent and family accounts to check that activity syncs between them.
 
 ## Build and sign Android
 
